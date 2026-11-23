@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "AniFit",
+    "slug": "anifits",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "scheme": "anifits",
+    "backgroundColor": "#0E0D16",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0E0D16"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.anifits.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0E0D16"
+      },
+      "package": "com.anifits.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow AniFit to access your camera for workout form tracking."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow AniFit to access your photos for profile and physique progress."
+        }
+      ]
+    ]
+  }
+}
