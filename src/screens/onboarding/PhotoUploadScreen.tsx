@@ -128,7 +128,7 @@ export const PhotoUploadScreen: React.FC<PhotoUploadScreenProps> = ({ navigation
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+      <StatusBar barStyle="light-content" />
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         {/* Step Indicator */}
         <View style={styles.header}>
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   actionPillTextSecondary: { color: COLORS.text, fontSize: 13, fontWeight: '700' },
   photoPreviewWrapper: { width: '100%', height: SCREEN_WIDTH * 0.92, borderRadius: 22, position: 'relative', overflow: 'hidden', backgroundColor: COLORS.surface },
   previewImage: { width: '100%', height: '100%' },
-  hudOverlay: { ...StyleSheet.absoluteFillObject, padding: 12, justifyContent: 'space-between' },
+  hudOverlay: { ...StyleSheet.absoluteFill, padding: 12, justifyContent: 'space-between' },
   hudHeader: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(14, 13, 22, 0.75)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, alignSelf: 'flex-start' },
   hudDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: COLORS.cyanGlow, marginRight: 6 },
   hudScanText: { color: COLORS.cyanGlow, fontSize: 10, fontWeight: '800', letterSpacing: 1 },

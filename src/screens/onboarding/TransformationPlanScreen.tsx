@@ -153,7 +153,7 @@ export const TransformationPlanScreen: React.FC<TransformationPlanScreenProps> =
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+      <StatusBar barStyle="light-content" />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Step Header */}
         <View style={styles.header}>

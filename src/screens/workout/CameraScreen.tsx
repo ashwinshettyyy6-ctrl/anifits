@@ -335,10 +335,10 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <StatusBar barStyle="light-content" />
 
       {/* Full-Screen Camera Preview */}
-      <CameraView style={StyleSheet.absoluteFillObject} facing={facing} />
+      <CameraView style={StyleSheet.absoluteFill} facing={facing} />
 
       {/* Camera Ambient Scrim Overlay */}
       <View style={styles.cameraScrim} />
@@ -666,7 +666,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0E0D16',
   },
   cameraScrim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(14, 13, 22, 0.35)',
   },
   safeArea: {

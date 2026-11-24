@@ -109,7 +109,7 @@ export const GenderSelectScreen: React.FC<GenderSelectScreenProps> = ({ navigati
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+      <StatusBar barStyle="light-content" />
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         {/* Step Indicator Header */}
         <View style={styles.header}>

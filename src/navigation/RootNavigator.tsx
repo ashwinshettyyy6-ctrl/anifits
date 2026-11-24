@@ -111,7 +111,7 @@ export const RootNavigator: React.FC = () => {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#0E0D16" />
+        <StatusBar barStyle="light-content" />
         <ActivityIndicator size="large" color="#FF6B4A" />
       </View>
     );

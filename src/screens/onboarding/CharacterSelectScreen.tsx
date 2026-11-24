@@ -252,7 +252,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({ na
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+      <StatusBar barStyle="light-content" />
       <View style={styles.mainContainer}>
         <View style={styles.header}>
           <View style={styles.stepBadge}><Text style={styles.stepBadgeText}>STEP 2 / 4</Text></View>
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   statValueText: { fontSize: 11, fontWeight: '900' },
   statTrack: { height: 5, backgroundColor: COLORS.surfaceLight, borderRadius: 3, overflow: 'hidden' },
   statFill: { height: '100%', borderRadius: 3 },
-  lockOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(14, 13, 22, 0.88)', justifyContent: 'center', alignItems: 'center', borderRadius: 22 },
+  lockOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14, 13, 22, 0.88)', justifyContent: 'center', alignItems: 'center', borderRadius: 22 },
   lockContent: { alignItems: 'center', backgroundColor: COLORS.surfaceLight, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 16, borderWidth: 1, borderColor: '#4A466A' },
   lockEmoji: { fontSize: 24, marginBottom: 4 },
   lockHeading: { color: COLORS.text, fontSize: 14, fontWeight: '900', letterSpacing: 1.5 },

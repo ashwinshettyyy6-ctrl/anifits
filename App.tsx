@@ -43,7 +43,7 @@ export default function App() {
   if (!fontsLoaded && !fontError) {
     return (
       <View style={styles.splashContainer}>
-        <StatusBar style="light" backgroundColor="#0E0D16" />
+        <StatusBar style="light" />
         <View style={styles.splashContent}>
           <Text style={styles.splashTitle}>ANIFIT</Text>
           <Text style={styles.splashSubtitle}>LEVEL UP YOUR PHYSIQUE</Text>
@@ -57,7 +57,7 @@ export default function App() {
     <SafeAreaProvider>
       <AuthProvider>
         <NavigationContainer theme={anifitNavTheme}>
-          <StatusBar style="light" backgroundColor="#0E0D16" />
+          <StatusBar style="light" />
           <RootNavigator />
         </NavigationContainer>
       </AuthProvider>
