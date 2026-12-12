@@ -1,4 +1,4 @@
-import React, { useContext, useState, useRef } from 'react';
+import React, { useContext, useState } from 'react';
 import {
   View,
   Text,
@@ -6,53 +6,28 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
-  FlatList,
   Dimensions,
   StatusBar,
-  SafeAreaView,
-  Animated,
   ActivityIndicator,
-  Alert,
+  Platform,
 } from 'react-native';
-import characters, { getCharacterById, Character } from '../../constants/characters';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { getCharacterById, getCharacterImageSource, ALL_CHARACTERS } from '../../constants/characters';
 import OnboardingContext, { useOnboarding } from '../../contexts/OnboardingContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const COLORS = {
-  bg: '#0E0D16',
-  surface: '#1E1C2B',
-  surfaceLight: '#2A2840',
-  accent: '#FF6B4A',
+  bg: '#0A0A0C',
+  surface: '#141418',
+  surfaceLight: '#1E1E24',
+  accent: '#FF5E1E', // Athletic Yellow
+  accentDark: '#E6A500',
   text: '#FFFFFF',
-  textSecondary: '#9B99A9',
-  border: '#2E2C3F',
-  green: '#4AFF8B',
-  blue: '#6FB4FF',
-  purple: '#B98CFF',
-  gold: '#FFC24A',
+  textSecondary: '#8E8E93',
+  textMuted: '#585860',
+  border: '#222228',
 };
-
-const PHASES = [
-  { name: 'Foundation', weeks: [1, 2, 3, 4], color: '#6FB4FF', tag: 'BASE ADAPTATION' },
-  { name: 'Build', weeks: [5, 6, 7, 8], color: '#B98CFF', tag: 'DENSITY & HYPERTROPHY' },
-  { name: 'Peak', weeks: [9, 10, 11, 12], color: '#FF6B4A', tag: 'LIMIT BREAKER' },
-];
-
-const WEEK_THEMES = [
-  'Kinetic Alignment & Mobility',
-  'Compound Form & Torque',
-  'Volume Acclimation',
-  'Stamina & Work Capacity',
-  'Mechanical Tension Overload',
-  'Explosive Power Bursts',
-  'Metabolic Stress Conditioning',
-  'Progressive Threshold Surge',
-  'Peak Muscle Density & Core',
-  'High-Speed Finisher Complexes',
-  'Limit Shattering Protocol',
-  'Final Warrior Benchmark',
-];
 
 interface TransformationPlanScreenProps {
   navigation?: {
@@ -66,326 +41,355 @@ export const TransformationPlanScreen: React.FC<TransformationPlanScreenProps> =
   const contextHook = useOnboarding ? useOnboarding() : undefined;
   const context = onboardingContext || contextHook;
 
-  const data = context?.data || {};
-  const [loading, setLoading] = useState(false);
-  const buttonScale = useRef(new Animated.Value(1)).current;
+  const [saving, setSaving] = useState(false);
 
-  // Resolve selected character
-  const selectedCharId = data.selected_character_id || (data as any).selectedCharacterId;
-  const character: Character | null =
-    (selectedCharId && getCharacterById ? getCharacterById(selectedCharId) : null) ||
-    (characters ? characters.find((c: any) => c.id === selectedCharId) : null) ||
-    (characters ? characters[0] : null);
+  const characterId = context?.data?.selected_character_id || 'toji-zenin';
+  const character = getCharacterById(characterId) || ALL_CHARACTERS[0];
 
-  const charName = data.custom_character?.name || (data as any).customCharacterName || character?.name || 'Anime Warrior';
-  const charEmoji = character?.silhouetteEmoji || '⚔️';
-  const charColor = character?.accentColor || COLORS.accent;
-  const charArchetype = data.custom_character?.archetype || character?.archetype || 'The Sorcerer Killer';
-
-  const userPhoto = data.body_photo_url || (data as any).bodyPhotoUri || null;
-
-  const handleBegin = async () => {
-    Animated.sequence([
-      Animated.timing(buttonScale, { toValue: 0.95, duration: 80, useNativeDriver: true }),
-      Animated.timing(buttonScale, { toValue: 1, duration: 80, useNativeDriver: true }),
-    ]).start(async () => {
-      try {
-        setLoading(true);
-        if (context?.completeOnboarding) {
-          const res = await context.completeOnboarding();
-          if (res?.error) {
-            Alert.alert('Onboarding Notice', 'Saved local progress! Moving forward.');
-          }
-        }
-        if (navigation?.replace) {
-          navigation.replace('Main');
-        } else if (navigation?.navigate) {
-          navigation.navigate('Main');
-        }
-      } catch (err: any) {
-        if (navigation?.replace) {
-          navigation.replace('Main');
-        } else if (navigation?.navigate) {
-          navigation.navigate('Main');
-        }
-      } finally {
-        setLoading(false);
+  const handleStart = async () => {
+    try {
+      setSaving(true);
+      // completeOnboarding sets profile.onboarding_completed = true
+      // RootNavigator then auto-navigates to TabNavigator — no manual navigate needed
+      if (context?.completeOnboarding) {
+        await context.completeOnboarding();
       }
-    });
-  };
-
-  const renderWeekCard = ({ item: week }: { item: number }) => {
-    const phase = PHASES.find((p) => p.weeks.includes(week)) || PHASES[0];
-    const isFirst = week === 1;
-
-    return (
-      <View
-        style={[
-          styles.weekCard,
-          { borderColor: phase.color + '44' },
-          isFirst && { borderColor: phase.color, borderWidth: 2 },
-        ]}
-      >
-        <View style={styles.weekCardHeader}>
-          <Text style={[styles.weekNumberText, { color: phase.color }]}>WEEK {week}</Text>
-          <View style={[styles.phaseMiniBadge, { backgroundColor: phase.color + '22' }]}>
-            <Text style={[styles.phaseMiniText, { color: phase.color }]}>{phase.name}</Text>
-          </View>
-        </View>
-
-        <Text style={styles.weekThemeTitle}>{WEEK_THEMES[week - 1]}</Text>
-
-        <View style={styles.weekDivider} />
-
-        <View style={styles.weekMetaRow}>
-          <Text style={styles.weekMetaLabel}>PROTOCOL</Text>
-          <Text style={styles.weekMetaValue}>{phase.tag}</Text>
-        </View>
-
-        {isFirst && (
-          <View style={[styles.activeWeekBanner, { backgroundColor: phase.color }]}>
-            <Text style={styles.activeWeekBannerText}>⚡ READY TO BEGIN</Text>
-          </View>
-        )}
-      </View>
-    );
+      // Fallback: if navigator is available try to navigate (guest / offline mode)
+      if (navigation?.navigate) {
+        navigation.navigate('MainTabs' as any);
+      }
+    } catch (e) {
+      // Even on error, try to continue
+      if (navigation?.navigate) navigation.navigate('MainTabs' as any);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Step Header */}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Step Indicator Header */}
         <View style={styles.header}>
           <View style={styles.stepBadge}>
-            <Text style={styles.stepBadgeText}>STEP 4 / 4</Text>
+            <Text style={styles.stepBadgeText}>STEP 3 OF 3</Text>
           </View>
-          <View style={styles.progressBarTrack}>
-            <View style={[styles.progressBarFill, { width: '100%' }]} />
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: '100%' }]} />
           </View>
         </View>
 
-        {/* Title Section */}
+        {/* Title */}
         <View style={styles.titleSection}>
-          <Text style={styles.eyebrow}>AI-GENERATED BLUEPRINT</Text>
-          <Text style={styles.mainTitle}>YOUR TRANSFORMATION PLAN</Text>
-          <Text style={styles.subTitle}>
-            Comprehensive 12-week kinetic adaptation designed to transform your baseline into {charName}.
+          <Text style={styles.title}>12-Week Plan</Text>
+          <Text style={styles.subtitle}>
+            Built for {character.name}'s physique.
           </Text>
         </View>
 
-        {/* Before / After Comparison */}
-        <View style={styles.comparisonContainer}>
-          {/* User Baseline Card */}
-          <View style={styles.comparisonCard}>
-            <Text style={styles.comparisonLabel}>CURRENT BASELINE</Text>
-            <View style={styles.comparisonFrame}>
-              {userPhoto ? (
-                <Image source={{ uri: userPhoto }} style={styles.comparisonImage} resizeMode="cover" />
-              ) : (
-                <View style={styles.comparisonPlaceholder}>
-                  <Text style={styles.placeholderEmoji}>🧍</Text>
-                  <Text style={styles.placeholderText}>Baseline Scanned</Text>
-                </View>
-              )}
-              <View style={styles.baselineOverlayPill}>
-                <Text style={styles.baselinePillText}>LEVEL 1</Text>
-              </View>
+        {/* Selected Character Hero Card */}
+        <View style={styles.heroCard}>
+          <Image
+            source={getCharacterImageSource(character)}
+            style={styles.heroImage}
+            resizeMode="cover"
+          />
+          <View style={styles.heroOverlay} />
+          <View style={styles.heroContent}>
+            <View style={styles.heroBadge}>
+              <Text style={styles.heroBadgeText}>{character.anime.toUpperCase()}</Text>
             </View>
-          </View>
-
-          {/* Clash Badge */}
-          <View style={styles.clashBadgeContainer}>
-            <View style={styles.clashCircle}>
-              <Text style={styles.clashText}>VS</Text>
-            </View>
-          </View>
-
-          {/* Target Character Card */}
-          <View style={styles.comparisonCard}>
-            <Text style={[styles.comparisonLabel, { color: charColor }]}>TARGET AVATAR</Text>
-            <View style={[styles.comparisonFrame, { borderColor: charColor + '66' }]}>
-              <View style={[styles.targetAvatarBg, { backgroundColor: charColor + '15' }]}>
-                <Text style={styles.targetEmoji}>{charEmoji}</Text>
-                <Text style={[styles.targetNameText, { color: charColor }]} numberOfLines={1}>
-                  {charName}
-                </Text>
-                <Text style={styles.targetArchetypeText} numberOfLines={1}>
-                  {charArchetype}
-                </Text>
-              </View>
-              <View style={[styles.targetOverlayPill, { backgroundColor: charColor }]}>
-                <Text style={styles.targetPillText}>MAX AWAKEN</Text>
-              </View>
-            </View>
+            <Text style={styles.heroName}>{character.name}</Text>
+            <Text style={styles.heroArchetype}>{character.archetype}</Text>
           </View>
         </View>
 
-        {/* Gap Analysis Cards */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>GAP ANALYSIS METRICS</Text>
-          <Text style={styles.sectionAccentNotice}>3 KEY CALIBRATIONS</Text>
-        </View>
-
-        <View style={styles.gapGrid}>
-          {/* Card 1 */}
-          <View style={styles.gapCard}>
-            <View style={styles.gapTopRow}>
-              <Text style={styles.gapEmoji}>🔱</Text>
-              <Text style={[styles.gapDeltaText, { color: COLORS.accent }]}>+35% OVERLOAD</Text>
-            </View>
-            <Text style={styles.gapHeading}>V-Taper & Deltoids</Text>
-            <Text style={styles.gapBody}>
-              Prioritizing weighted pull-ups and lateral torque sets to build your upper frame ratio.
-            </Text>
+        {/* 3 Metric Pills */}
+        <View style={styles.metricsRow}>
+          <View style={styles.metricCard}>
+            <Text style={styles.metricValue}>12</Text>
+            <Text style={styles.metricLabel}>WEEKS</Text>
           </View>
-
-          {/* Card 2 */}
-          <View style={styles.gapCard}>
-            <View style={styles.gapTopRow}>
-              <Text style={styles.gapEmoji}>⚡</Text>
-              <Text style={[styles.gapDeltaText, { color: COLORS.green }]}>-8% TARGET SHRED</Text>
-            </View>
-            <Text style={styles.gapHeading}>Body Composition</Text>
-            <Text style={styles.gapBody}>
-              High-intensity explosive circuits to incinerate fat reserves and reveal razor-sharp core definition.
-            </Text>
+          <View style={styles.metricCard}>
+            <Text style={styles.metricValue}>4</Text>
+            <Text style={styles.metricLabel}>DAYS / WK</Text>
           </View>
-
-          {/* Card 3 */}
-          <View style={styles.gapCard}>
-            <View style={styles.gapTopRow}>
-              <Text style={styles.gapEmoji}>💥</Text>
-              <Text style={[styles.gapDeltaText, { color: COLORS.purple }]}>+42% ENDURANCE</Text>
-            </View>
-            <Text style={styles.gapHeading}>Kinetic Power & Speed</Text>
-            <Text style={styles.gapBody}>
-              Plyometric sprints and core rotation complexes to replicate authentic anime reflexes.
-            </Text>
+          <View style={styles.metricCard}>
+            <Text style={styles.metricValue}>DAY 1</Text>
+            <Text style={styles.metricLabel}>START</Text>
           </View>
         </View>
 
-        {/* 12-Week Plan Horizontal Scroll */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>12-WEEK TRAINING PROGRAM</Text>
-          <Text style={styles.sectionAccentNotice}>3 STRATEGIC PHASES</Text>
-        </View>
+        {/* 3 Training Phases */}
+        <View style={styles.phasesSection}>
+          <Text style={styles.sectionHeader}>ROADMAP</Text>
 
-        {/* Phase Legend Pills */}
-        <View style={styles.phaseLegendRow}>
-          {PHASES.map((p) => (
-            <View key={p.name} style={[styles.phaseLegendPill, { backgroundColor: p.color + '18' }]}>
-              <View style={[styles.phaseLegendDot, { backgroundColor: p.color }]} />
-              <Text style={[styles.phaseLegendText, { color: p.color }]}>
-                {p.name.toUpperCase()} (W{p.weeks[0]}-{p.weeks[p.weeks.length - 1]})
-              </Text>
+          <View style={styles.phaseItem}>
+            <View style={styles.phaseNumberBadge}>
+              <Text style={styles.phaseNumber}>01</Text>
             </View>
-          ))}
+            <View style={styles.phaseInfo}>
+              <Text style={styles.phaseName}>Foundation</Text>
+              <Text style={styles.phaseDetails}>Weeks 1–4 · Form & joints</Text>
+            </View>
+          </View>
+
+          <View style={styles.phaseItem}>
+            <View style={[styles.phaseNumberBadge, styles.phaseActiveBadge]}>
+              <Text style={[styles.phaseNumber, styles.phaseActiveNumber]}>02</Text>
+            </View>
+            <View style={styles.phaseInfo}>
+              <Text style={styles.phaseName}>Volume</Text>
+              <Text style={styles.phaseDetails}>Weeks 5–8 · Strength overload</Text>
+            </View>
+          </View>
+
+          <View style={styles.phaseItem}>
+            <View style={styles.phaseNumberBadge}>
+              <Text style={styles.phaseNumber}>03</Text>
+            </View>
+            <View style={styles.phaseInfo}>
+              <Text style={styles.phaseName}>Peak</Text>
+              <Text style={styles.phaseDetails}>Weeks 9–12 · Speed & power</Text>
+            </View>
+          </View>
         </View>
 
-        {/* Horizontal FlatList */}
-        <FlatList
-          data={Array.from({ length: 12 }, (_, i) => i + 1)}
-          renderItem={renderWeekCard}
-          keyExtractor={(item) => `week-${item}`}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.weeksListContent}
-        />
-
-        {/* Bottom CTA */}
-        <View style={styles.footerSection}>
-          <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
-            <TouchableOpacity
-              activeOpacity={0.88}
-              onPress={handleBegin}
-              disabled={loading}
-              style={[styles.beginButton, { shadowColor: charColor }]}
-            >
-              {loading ? (
-                <View style={styles.loadingRow}>
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                  <Text style={styles.beginButtonText}>INITIALIZING TRAINING...</Text>
-                </View>
-              ) : (
-                <>
-                  <Text style={styles.beginButtonText}>LET'S BEGIN ⚔️</Text>
-                  <Text style={styles.beginButtonArrow}>➔</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </Animated.View>
-          <Text style={styles.footerSubtext}>12-week roadmap synced with your daily workouts</Text>
-        </View>
+        {/* CTA Button */}
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={handleStart}
+          disabled={saving}
+          style={styles.startButton}
+        >
+          {saving ? (
+            <ActivityIndicator color="#000000" size="small" />
+          ) : (
+            <>
+              <Text style={styles.startButtonText}>Begin Regimen</Text>
+              <Text style={styles.arrowIcon}>➔</Text>
+            </>
+          )}
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: COLORS.bg },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
-  header: { marginBottom: 16 },
-  stepBadge: { alignSelf: 'flex-start', backgroundColor: COLORS.surfaceLight, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 16, marginBottom: 8, borderWidth: 1, borderColor: '#383552' },
-  stepBadgeText: { color: COLORS.accent, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
-  progressBarTrack: { height: 6, backgroundColor: COLORS.surfaceLight, borderRadius: 3, overflow: 'hidden' },
-  progressBarFill: { height: '100%', backgroundColor: COLORS.accent, borderRadius: 3 },
-  titleSection: { marginBottom: 20 },
-  eyebrow: { color: COLORS.accent, fontSize: 12, fontWeight: '700', letterSpacing: 2, marginBottom: 4 },
-  mainTitle: { color: COLORS.text, fontSize: 28, fontWeight: '900', letterSpacing: 0.5, marginBottom: 6 },
-  subTitle: { color: COLORS.textSecondary, fontSize: 13, lineHeight: 18 },
-  comparisonContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 },
-  comparisonCard: { width: (SCREEN_WIDTH - 76) / 2 },
-  comparisonLabel: { color: COLORS.textSecondary, fontSize: 10, fontWeight: '800', letterSpacing: 1, marginBottom: 6, textAlign: 'center' },
-  comparisonFrame: { height: 160, backgroundColor: COLORS.surface, borderRadius: 18, borderWidth: 1.5, borderColor: COLORS.surfaceLight, overflow: 'hidden', position: 'relative' },
-  comparisonImage: { width: '100%', height: '100%' },
-  comparisonPlaceholder: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 12 },
-  placeholderEmoji: { fontSize: 44, marginBottom: 4 },
-  placeholderText: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '600' },
-  baselineOverlayPill: { position: 'absolute', bottom: 8, alignSelf: 'center', backgroundColor: 'rgba(14, 13, 22, 0.85)', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, borderWidth: 1, borderColor: '#37344E' },
-  baselinePillText: { color: COLORS.text, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
-  clashBadgeContainer: { width: 36, alignItems: 'center', justifyContent: 'center', zIndex: 10 },
-  clashCircle: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.accent, justifyContent: 'center', alignItems: 'center', shadowColor: COLORS.accent, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.5, shadowRadius: 6, elevation: 5 },
-  clashText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
-  targetAvatarBg: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 8 },
-  targetEmoji: { fontSize: 42, marginBottom: 4 },
-  targetNameText: { fontSize: 13, fontWeight: '800', textAlign: 'center' },
-  targetArchetypeText: { color: COLORS.textSecondary, fontSize: 9, fontWeight: '600', marginTop: 2, textAlign: 'center' },
-  targetOverlayPill: { position: 'absolute', bottom: 8, alignSelf: 'center', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
-  targetPillText: { color: '#FFFFFF', fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
-  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  sectionTitle: { color: COLORS.text, fontSize: 13, fontWeight: '800', letterSpacing: 1.2 },
-  sectionAccentNotice: { color: COLORS.accent, fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
-  gapGrid: { gap: 10, marginBottom: 24 },
-  gapCard: { backgroundColor: COLORS.surface, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: COLORS.surfaceLight },
-  gapTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  gapEmoji: { fontSize: 18 },
-  gapDeltaText: { fontSize: 11, fontWeight: '900', letterSpacing: 0.8 },
-  gapHeading: { color: COLORS.text, fontSize: 15, fontWeight: '800', marginBottom: 3 },
-  gapBody: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 16 },
-  phaseLegendRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  phaseLegendPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  phaseLegendDot: { width: 6, height: 6, borderRadius: 3, marginRight: 5 },
-  phaseLegendText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  weeksListContent: { gap: 10, paddingBottom: 6 },
-  weekCard: { width: 160, backgroundColor: COLORS.surface, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: COLORS.surfaceLight, marginRight: 10, position: 'relative' },
-  weekCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  weekNumberText: { fontSize: 13, fontWeight: '900' },
-  phaseMiniBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-  phaseMiniText: { fontSize: 9, fontWeight: '800' },
-  weekThemeTitle: { color: COLORS.text, fontSize: 13, fontWeight: '800', minHeight: 34, lineHeight: 17 },
-  weekDivider: { height: 1, backgroundColor: COLORS.surfaceLight, marginVertical: 8 },
-  weekMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  weekMetaLabel: { color: COLORS.textSecondary, fontSize: 9, fontWeight: '700' },
-  weekMetaValue: { color: COLORS.text, fontSize: 9, fontWeight: '700' },
-  activeWeekBanner: { marginTop: 10, borderRadius: 6, paddingVertical: 4, alignItems: 'center' },
-  activeWeekBannerText: { color: '#FFFFFF', fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
-  footerSection: { marginTop: 22, alignItems: 'center' },
-  beginButton: { backgroundColor: COLORS.accent, width: SCREEN_WIDTH - 40, height: 56, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.5, shadowRadius: 16, elevation: 7 },
-  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  beginButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900', letterSpacing: 1.5, marginRight: 8 },
-  beginButtonArrow: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
-  footerSubtext: { color: '#6A687D', fontSize: 12, marginTop: 10, textAlign: 'center' },
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  scrollContent: {
+    paddingHorizontal: 22,
+    paddingTop: Platform.OS === 'android' ? 24 : 12,
+    paddingBottom: 32,
+  },
+  header: {
+    marginBottom: 16,
+  },
+  stepBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#261208',
+    borderWidth: 1,
+    borderColor: '#4D220F',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 16,
+    marginBottom: 8,
+  },
+  stepBadgeText: {
+    color: COLORS.accent,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+  },
+  progressTrack: {
+    height: 4,
+    backgroundColor: COLORS.surfaceLight,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: COLORS.accent,
+    borderRadius: 2,
+  },
+  titleSection: {
+    marginBottom: 20,
+  },
+  title: {
+    color: COLORS.text,
+    fontSize: 26,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+    marginBottom: 6,
+  },
+  subtitle: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  heroCard: {
+    height: 180,
+    borderRadius: 24,
+    overflow: 'hidden',
+    position: 'relative',
+    marginBottom: 18,
+    borderWidth: 1.5,
+    borderColor: COLORS.accent,
+  },
+  heroImage: {
+    width: '100%',
+    height: '100%',
+  },
+  heroOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(10, 10, 12, 0.45)',
+  },
+  heroContent: {
+    position: 'absolute',
+    bottom: 16,
+    left: 18,
+    right: 18,
+  },
+  heroBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    marginBottom: 4,
+  },
+  heroBadgeText: {
+    color: COLORS.accent,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  heroName: {
+    color: COLORS.text,
+    fontSize: 24,
+    fontWeight: '900',
+  },
+  heroArchetype: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 22,
+  },
+  metricCard: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  metricValue: {
+    color: COLORS.accent,
+    fontSize: 18,
+    fontWeight: '900',
+    marginBottom: 2,
+  },
+  metricLabel: {
+    color: COLORS.textSecondary,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+  },
+  phasesSection: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 18,
+    marginBottom: 24,
+  },
+  sectionHeader: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    marginBottom: 14,
+  },
+  phaseItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  phaseNumberBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  phaseActiveBadge: {
+    backgroundColor: '#261208',
+    borderColor: '#4D220F',
+  },
+  phaseNumber: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  phaseActiveNumber: {
+    color: COLORS.accent,
+  },
+  phaseInfo: {
+    flex: 1,
+  },
+  phaseName: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  phaseDetails: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+  },
+  startButton: {
+    backgroundColor: COLORS.accent,
+    height: 54,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: COLORS.accent,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  startButtonText: {
+    color: '#000000',
+    fontSize: 16,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+    marginRight: 8,
+  },
+  arrowIcon: {
+    color: '#000000',
+    fontSize: 16,
+    fontWeight: '900',
+  },
 });
 
 export default TransformationPlanScreen;

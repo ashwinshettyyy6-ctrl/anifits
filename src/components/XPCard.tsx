@@ -110,7 +110,6 @@ export const XPCard: React.FC<XPCardProps> = ({
           {/* Streak Flame Strip */}
           <View style={styles.streakStrip}>
             <View style={styles.streakLeft}>
-              <Text style={styles.streakFlameIcon}>🔥</Text>
               <Text style={styles.streakCountText}>
                 {streakDays}{' '}
                 <Text style={styles.streakDayUnit}>DAY STREAK</Text>

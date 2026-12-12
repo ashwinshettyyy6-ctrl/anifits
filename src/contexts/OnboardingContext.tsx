@@ -5,6 +5,7 @@ import React, {
   ReactNode,
 } from 'react';
 import { useAuth } from './AuthContext';
+import { ALL_CHARACTERS } from '../constants/characters';
 import { CustomCharacter, Gender, OnboardingData, Profile } from '../types/database';
 
 export interface OnboardingContextType {
@@ -86,16 +87,13 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({ children
     profile?: Profile | null;
   }> => {
     try {
-      const unlockedCharacters: string[] = [];
-      if (data.selected_character_id) {
-        unlockedCharacters.push(data.selected_character_id);
-      }
+      const allCharacters = ALL_CHARACTERS.map((c) => c.id);
 
       const updates: Partial<Profile> = {
         gender: data.gender ?? null,
         selected_character_id: data.selected_character_id ?? null,
         body_photo_url: data.body_photo_url ?? null,
-        characters_unlocked: unlockedCharacters,
+        characters_unlocked: allCharacters,
         onboarding_completed: true,
       };
 
@@ -131,12 +129,9 @@ export const OnboardingProvider: React.FC<OnboardingProviderProps> = ({ children
   );
 };
 
-export const useOnboarding = (): OnboardingContextType => {
+export const useOnboarding = (): OnboardingContextType | undefined => {
   const context = useContext(OnboardingContext);
-  if (!context) {
-    throw new Error('useOnboarding must be used within an OnboardingProvider');
-  }
-  return context;
+  return context ?? undefined;
 };
 
 export default OnboardingContext;

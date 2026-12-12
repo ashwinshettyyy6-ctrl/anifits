@@ -4,51 +4,47 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   Animated,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import ProgressBar from '../../components/ProgressBar';
 
 export interface CompletionScreenProps {
-  /** Total reps performed during workout (defaults to 45) */
+  /** Total reps performed during workout */
   reps?: number;
-  /** Experience points gained (defaults to 350) */
-  xpEarned?: number;
-  /** Initial XP before workout reward was applied (defaults to 1400) */
-  initialXp?: number;
-  /** Maximum XP required for next level (defaults to 2000) */
-  nextLevelXp?: number;
-  /** Total workout time formatted or in seconds (defaults to '12:45') */
+  /** Total workout time formatted */
   workoutTime?: string;
-  /** Current streak count in days (defaults to 7) */
+  /** Current streak count in days (visit + training) */
   streakDays?: number;
-  /** Number of workouts completed today (defaults to 2) */
+  /** Consecutive training-only days */
+  trainingStreak?: number;
+  /** Longest recorded streak */
+  longestStreak?: number;
+  /** Number of workouts completed today */
   workoutsToday?: number;
-  /** Character emoji icon (defaults to '⚡') */
+  /** Lifetime sessions completed */
+  totalWorkouts?: number;
+  /** Character emoji icon */
   characterEmoji?: string;
-  /** Character level (defaults to 14) */
-  currentLevel?: number;
-  /** Whether this workout triggered a level-up (defaults to true) */
-  didLevelUp?: boolean;
+  /** Target character physique name */
+  characterName?: string;
   /** Callback fired when 'Back to Training' is tapped */
   onBackToTraining?: () => void;
 }
 
 export const CompletionScreen: React.FC<CompletionScreenProps> = ({
-  reps = 45,
-  xpEarned = 350,
-  initialXp = 1400,
-  nextLevelXp = 2000,
-  workoutTime = '12:45',
-  streakDays = 7,
-  workoutsToday = 2,
+  reps = 0,
+  workoutTime = '0:00',
+  streakDays = 1,
+  trainingStreak = 1,
+  longestStreak = 1,
+  workoutsToday = 1,
+  totalWorkouts = 1,
   characterEmoji = '⚡',
-  currentLevel = 14,
-  didLevelUp = true,
+  characterName = 'Toji Zenin',
   onBackToTraining,
 }) => {
   // Staggered Entrance Animations
@@ -59,28 +55,17 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
   const avatarScale = useRef(new Animated.Value(0.5)).current;
   const statsSlide = useRef(new Animated.Value(40)).current;
   const statsOpacity = useRef(new Animated.Value(0)).current;
-  const xpBarAnim = useRef(new Animated.Value(initialXp / nextLevelXp)).current;
-  const levelUpScale = useRef(new Animated.Value(0)).current;
   const buttonSlide = useRef(new Animated.Value(40)).current;
   const buttonOpacity = useRef(new Animated.Value(0)).current;
 
-  // Final XP value after applying reward
-  const finalXp = initialXp + xpEarned;
-  const finalXpRatio = Math.min(finalXp / nextLevelXp, 1);
-
   useEffect(() => {
-    // Trigger victory haptics
     if (Platform.OS !== 'web') {
       try {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } catch {
-        // Fallback gracefully
-      }
+      } catch {}
     }
 
-    // Orchestrated entrance animation cascade
     Animated.sequence([
-      // 1. Checkmark burst & shockwave
       Animated.parallel([
         Animated.spring(burstScale, {
           toValue: 1,
@@ -94,8 +79,6 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
           useNativeDriver: true,
         }),
       ]),
-
-      // 2. Title & Avatar entrance
       Animated.parallel([
         Animated.timing(titleSlide, {
           toValue: 0,
@@ -113,8 +96,6 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
           useNativeDriver: true,
         }),
       ]),
-
-      // 3. Stats card slide up
       Animated.parallel([
         Animated.timing(statsSlide, {
           toValue: 0,
@@ -127,25 +108,6 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
           useNativeDriver: true,
         }),
       ]),
-
-      // 4. Animate XP bar fill smoothly
-      Animated.timing(xpBarAnim, {
-        toValue: finalXpRatio,
-        duration: 900,
-        useNativeDriver: false,
-      }),
-
-      // 5. Level Up Celebration Burst (if leveled up)
-      didLevelUp
-        ? Animated.spring(levelUpScale, {
-            toValue: 1,
-            friction: 5,
-            tension: 70,
-            useNativeDriver: true,
-          })
-        : Animated.delay(100),
-
-      // 6. Action Button emergence
       Animated.parallel([
         Animated.timing(buttonSlide, {
           toValue: 0,
@@ -167,12 +129,8 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
     avatarScale,
     statsSlide,
     statsOpacity,
-    xpBarAnim,
-    levelUpScale,
     buttonSlide,
     buttonOpacity,
-    finalXpRatio,
-    didLevelUp,
   ]);
 
   return (
@@ -207,11 +165,6 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
           >
             <Text style={styles.checkmarkIcon}>✓</Text>
           </Animated.View>
-
-          {/* Radiating Sparkles */}
-          <Text style={[styles.burstStar, styles.burstStarTopLeft]}>✦</Text>
-          <Text style={[styles.burstStar, styles.burstStarTopRight]}>★</Text>
-          <Text style={[styles.burstStar, styles.burstStarBottomRight]}>✦</Text>
         </View>
 
         {/* ======================================================== */}
@@ -226,11 +179,10 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
             },
           ]}
         >
-          <Text style={styles.kickerText}>MISSION ACCOMPLISHED</Text>
-          <Text style={styles.mainTitle}>WORKOUT COMPLETE!</Text>
+          <Text style={styles.mainTitle}>WORKOUT COMPLETE</Text>
         </Animated.View>
 
-        {/* Character Avatar Aura */}
+        {/* Character Initials Badge */}
         <Animated.View
           style={[
             styles.avatarSection,
@@ -238,7 +190,9 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
           ]}
         >
           <View style={styles.avatarGlowCircle}>
-            <Text style={styles.avatarEmojiText}>{characterEmoji}</Text>
+            <Text style={styles.avatarEmojiText}>
+              {(characterName || 'AF').slice(0, 2).toUpperCase()}
+            </Text>
           </View>
         </Animated.View>
 
@@ -255,29 +209,26 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
           ]}
         >
           <View style={styles.statsCardInner}>
-            <Text style={styles.statsCardHeader}>TRAINING RECAP</Text>
+            <Text style={styles.statsCardHeader}>SUMMARY</Text>
 
-            {/* Top Stat Row: Reps & XP */}
+            {/* Top Stat Row: Real Reps & Daily Streak */}
             <View style={styles.statGridRow}>
               <View style={styles.statBox}>
-                <Text style={styles.statBoxIcon}>⚡</Text>
                 <Text style={styles.statBoxNumber}>{reps}</Text>
                 <Text style={styles.statBoxLabel}>TOTAL REPS</Text>
               </View>
 
               <View style={[styles.statBox, styles.statBoxHighlight]}>
-                <Text style={styles.statBoxIcon}>✨</Text>
-                <Text style={[styles.statBoxNumber, { color: '#4AFF8B' }]}>
-                  +{xpEarned}
+                <Text style={[styles.statBoxNumber, { color: '#FF5E1E' }]}>
+                  {streakDays}d
                 </Text>
-                <Text style={styles.statBoxLabel}>XP EARNED</Text>
+                <Text style={styles.statBoxLabel}>DAILY STREAK</Text>
               </View>
             </View>
 
-            {/* Bottom Stat Row: Time, Streak, Workouts Today */}
+            {/* Bottom Stat Row: Time, Training Streak, Workouts Today */}
             <View style={styles.statTripleRow}>
               <View style={styles.statMiniBox}>
-                <Text style={styles.statMiniIcon}>⏱️</Text>
                 <Text style={styles.statMiniValue}>{workoutTime}</Text>
                 <Text style={styles.statMiniLabel}>TIME</Text>
               </View>
@@ -285,17 +236,15 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
               <View style={styles.statMiniDivider} />
 
               <View style={styles.statMiniBox}>
-                <Text style={styles.statMiniIcon}>🔥</Text>
-                <Text style={[styles.statMiniValue, { color: '#FF6B4A' }]}>
-                  {streakDays}d
+                <Text style={[styles.statMiniValue, { color: '#4AFF8B' }]}>
+                  {trainingStreak}d
                 </Text>
-                <Text style={styles.statMiniLabel}>STREAK</Text>
+                <Text style={styles.statMiniLabel}>WORKOUT STREAK</Text>
               </View>
 
               <View style={styles.statMiniDivider} />
 
               <View style={styles.statMiniBox}>
-                <Text style={styles.statMiniIcon}>🏆</Text>
                 <Text style={styles.statMiniValue}>{workoutsToday}</Text>
                 <Text style={styles.statMiniLabel}>TODAY</Text>
               </View>
@@ -304,58 +253,21 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
         </Animated.View>
 
         {/* ======================================================== */}
-        {/* ANIMATED XP BAR FILL */}
+        {/* PHYSIQUE & DAILY STREAK LOCKED IN */}
         {/* ======================================================== */}
         <View style={styles.xpCard}>
           <View style={styles.xpCardHeader}>
-            <Text style={styles.xpCardTitle}>CHARACTER PROGRESSION</Text>
-            <Text style={styles.xpNumbers}>
-              <Text style={styles.xpCurrentHighlight}>{finalXp}</Text>
-              <Text style={styles.xpNextLevel}> / {nextLevelXp} XP</Text>
-            </Text>
+            <Text style={styles.xpCardTitle}>PHYSIQUE GOAL</Text>
+            <Text style={styles.xpCurrentHighlight}>{characterName}</Text>
           </View>
-
-          {/* Animated Bar */}
-          <ProgressBar
-            progress={finalXpRatio}
-            color="#FF6B4A"
-            height={10}
-            trackColor="#0E0D16"
-            animated={true}
-          />
 
           <View style={styles.xpFooter}>
-            <Text style={styles.xpGainText}>+{xpEarned} XP added to your hero rank</Text>
-            <Text style={styles.xpPercentText}>
-              {Math.round(finalXpRatio * 100)}%
+            <Text style={styles.xpGainText}>
+              Streak updated · {totalWorkouts} sessions
             </Text>
+            <Text style={styles.xpPercentText}>Best {longestStreak}d</Text>
           </View>
         </View>
-
-        {/* ======================================================== */}
-        {/* LEVEL UP CELEBRATION */}
-        {/* ======================================================== */}
-        {didLevelUp && (
-          <Animated.View
-            style={[
-              styles.levelUpCard,
-              { transform: [{ scale: levelUpScale }] },
-            ]}
-          >
-            <View style={styles.levelUpHeader}>
-              <Text style={styles.levelUpTrophyIcon}>🎖️</Text>
-              <View>
-                <Text style={styles.levelUpHeading}>LEVEL UP ACHIEVED!</Text>
-                <Text style={styles.levelUpSubheading}>
-                  LVL {currentLevel} ➔ LVL {currentLevel + 1}
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.levelUpRewardText}>
-              ✨ New passive unlocked: +5% Stamina Recovery!
-            </Text>
-          </Animated.View>
-        )}
 
         {/* ======================================================== */}
         {/* BACK TO TRAINING BUTTON */}
@@ -385,7 +297,7 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0E0D16',
+    backgroundColor: '#0A0A0C',
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -426,13 +338,13 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   checkmarkIcon: {
-    color: '#0E0D16',
+    color: '#0A0A0C',
     fontSize: 42,
     fontWeight: '900',
   },
   burstStar: {
     position: 'absolute',
-    color: '#FF6B4A',
+    color: '#FF5E1E',
     fontSize: 16,
   },
   burstStarTopLeft: {
@@ -455,7 +367,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   kickerText: {
-    color: '#FF6B4A',
+    color: '#FF5E1E',
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 2,
@@ -481,15 +393,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#FF6B4A',
-    shadowColor: '#FF6B4A',
+    borderColor: '#FF5E1E',
+    shadowColor: '#FF5E1E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 10,
     elevation: 5,
   },
   avatarEmojiText: {
-    fontSize: 36,
+    color: '#FF5E1E',
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: 1,
   },
 
   // Stats Card
@@ -518,7 +433,7 @@ const styles = StyleSheet.create({
   },
   statBox: {
     flex: 1,
-    backgroundColor: '#0E0D16',
+    backgroundColor: '#0A0A0C',
     borderRadius: 12,
     padding: 14,
     alignItems: 'center',
@@ -549,7 +464,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    backgroundColor: '#0E0D16',
+    backgroundColor: '#0A0A0C',
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 8,
@@ -610,7 +525,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   xpCurrentHighlight: {
-    color: '#FF6B4A',
+    color: '#FF5E1E',
     fontWeight: '800',
   },
   xpNextLevel: {
@@ -642,7 +557,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 20,
     borderWidth: 1.5,
-    borderColor: '#FF6B4A',
+    borderColor: '#FF5E1E',
   },
   levelUpHeader: {
     flexDirection: 'row',
@@ -654,7 +569,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   levelUpHeading: {
-    color: '#FF6B4A',
+    color: '#FF5E1E',
     fontSize: 14,
     fontWeight: '900',
     letterSpacing: 1,
@@ -677,12 +592,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   backButton: {
-    backgroundColor: '#FF6B4A',
+    backgroundColor: '#FF5E1E',
     borderRadius: 14,
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#FF6B4A',
+    shadowColor: '#FF5E1E',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.4,
     shadowRadius: 12,

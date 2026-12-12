@@ -12,96 +12,91 @@ import {
   StatusBar,
 } from 'react-native';
 import { useAuth } from '../../contexts/AuthContext';
+import LegalPolicyModal from '../../components/LegalPolicyModal';
+import { PolicyKey } from '../../constants/legalPolicies';
 
-// Color Palette
 const COLORS = {
-  bg: '#0E0D16',
-  surface: '#1E1C2B',
-  accent: '#FF6B4A',
+  bg: '#0A0A0C',
+  surface: '#141418',
+  surfaceLight: '#1E1E24',
+  border: '#26262F',
+  borderFocus: '#FF5E1E',
+  accent: '#FF5E1E',
   text: '#FFFFFF',
-  textSecondary: '#9B99A9',
-  border: '#2A273C',
-  errorBg: '#2A141A',
-  errorBorder: '#FF4A6B',
-  errorText: '#FF7B90',
+  textSecondary: '#8E8E93',
+  textMuted: '#55555E',
+  errorText: '#FF453A',
 };
 
 interface SignUpScreenProps {
   navigation?: {
     navigate: (screen: string) => void;
-    goBack?: () => void;
   };
-  onNavigateToSignIn?: () => void;
+  onNavigateToLogin?: () => void;
 }
 
 export const SignUpScreen: React.FC<SignUpScreenProps> = ({
   navigation,
-  onNavigateToSignIn,
+  onNavigateToLogin,
 }) => {
-  const { signUp } = useAuth();
+  const { signUp, continueAsGuest } = useAuth();
+  const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [guestLoading, setGuestLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSignUp = async () => {
-    setErrorMessage(null);
-
+    setError(null);
     const trimmedName = displayName.trim();
     const trimmedEmail = email.trim();
+    const pass = password;
 
     if (!trimmedName) {
-      setErrorMessage('Please enter your hunter display name.');
+      setError('Please enter your display name.');
       return;
     }
-
-    if (!trimmedEmail) {
-      setErrorMessage('Please enter your email address.');
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
       return;
     }
-
-    // Basic email format check
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(trimmedEmail)) {
-      setErrorMessage('Please enter a valid email address.');
-      return;
-    }
-
-    if (password.length < 6) {
-      setErrorMessage('Password must be at least 6 characters long.');
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match.');
+    if (!pass || pass.length < 6) {
+      setError('Password must be at least 6 characters.');
       return;
     }
 
     try {
       setLoading(true);
-      const { error } = await signUp(trimmedEmail, password, trimmedName);
-
-      if (error) {
-        setErrorMessage(error.message || 'Failed to create account. Please try again.');
+      const { error: signUpErr } = await signUp(trimmedEmail, pass, trimmedName);
+      if (signUpErr) {
+        setError(signUpErr.message);
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'An unexpected error occurred.');
+      setError(err?.message || 'Unable to create account. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGoToSignIn = () => {
-    if (onNavigateToSignIn) {
-      onNavigateToSignIn();
+  const handleQuickDemo = async () => {
+    setError(null);
+    try {
+      setGuestLoading(true);
+      await continueAsGuest(displayName.trim() || 'Athlete');
+    } finally {
+      setGuestLoading(false);
+    }
+  };
+
+  const handleGoToLogin = () => {
+    if (onNavigateToLogin) {
+      onNavigateToLogin();
     } else if (navigation?.navigate) {
       navigation.navigate('Login');
-    } else if (navigation?.goBack) {
-      navigation.goBack();
     }
   };
 
@@ -116,148 +111,120 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Branding Header */}
-        <View style={styles.headerContainer}>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>NEW HUNTER ENROLLMENT</Text>
+        <View style={styles.heroBanner}>
+          <View style={styles.badgePill}>
+            <Text style={styles.badgePillText}>BEGIN REGIMEN</Text>
           </View>
-          <Text style={styles.logoTitle}>
-            ANI<Text style={styles.logoAccent}>FIT</Text>
-          </Text>
-          <Text style={styles.subtitle}>Begin your quest toward god-tier physical strength</Text>
+          <Text style={styles.heroHeadline}>Create Profile</Text>
+          <Text style={styles.heroSubline}>Select your anime archetype and start leveling up</Text>
         </View>
 
-        {/* Card Form */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Create Account</Text>
+          {error && <Text style={styles.errorText}>{error}</Text>}
 
-          {/* Error Message */}
-          {errorMessage ? (
-            <View style={styles.errorContainer}>
-              <Text style={styles.errorText}>{errorMessage}</Text>
-            </View>
-          ) : null}
-
-          {/* Display Name Input */}
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>DISPLAY NAME</Text>
-            <View style={styles.inputWrapper}>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. Sung Jin-Woo"
-                placeholderTextColor={COLORS.textSecondary}
-                value={displayName}
-                onChangeText={(text) => {
-                  setDisplayName(text);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                autoCapitalize="words"
-                autoCorrect={false}
-                editable={!loading}
-              />
-            </View>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. Toji"
+              placeholderTextColor={COLORS.textMuted}
+              value={displayName}
+              onChangeText={setDisplayName}
+              autoCorrect={false}
+            />
           </View>
 
-          {/* Email Input */}
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>EMAIL</Text>
-            <View style={styles.inputWrapper}>
-              <TextInput
-                style={styles.input}
-                placeholder="hunter@anifit.app"
-                placeholderTextColor={COLORS.textSecondary}
-                value={email}
-                onChangeText={(text) => {
-                  setEmail(text);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                autoCorrect={false}
-                editable={!loading}
-              />
-            </View>
+            <TextInput
+              style={styles.input}
+              placeholder="athlete@anifit.app"
+              placeholderTextColor={COLORS.textMuted}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
           </View>
 
-          {/* Password Input */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>PASSWORD</Text>
-            <View style={styles.inputWrapper}>
-              <TextInput
-                style={[styles.input, styles.passwordInput]}
-                placeholder="At least 6 characters"
-                placeholderTextColor={COLORS.textSecondary}
-                value={password}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!loading}
-              />
-              <TouchableOpacity
-                onPress={() => setShowPassword((prev) => !prev)}
-                style={styles.togglePasswordButton}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.togglePasswordText}>
-                  {showPassword ? 'HIDE' : 'SHOW'}
-                </Text>
+            <View style={styles.labelRow}>
+              <Text style={styles.inputLabel}>PASSWORD</Text>
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                <Text style={styles.showHideText}>{showPassword ? 'HIDE' : 'SHOW'}</Text>
               </TouchableOpacity>
             </View>
+            <TextInput
+              style={styles.input}
+              placeholder="••••••••"
+              placeholderTextColor={COLORS.textMuted}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+            />
           </View>
 
-          {/* Confirm Password Input */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>CONFIRM PASSWORD</Text>
-            <View style={styles.inputWrapper}>
-              <TextInput
-                style={[styles.input, styles.passwordInput]}
-                placeholder="Re-enter password"
-                placeholderTextColor={COLORS.textSecondary}
-                value={confirmPassword}
-                onChangeText={(text) => {
-                  setConfirmPassword(text);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!loading}
-              />
-            </View>
-          </View>
-
-          {/* Create Account Button */}
           <TouchableOpacity
-            style={[styles.submitButton, loading && styles.submitButtonDisabled]}
+            style={styles.primaryButton}
             onPress={handleSignUp}
-            disabled={loading}
-            activeOpacity={0.85}
+            disabled={loading || guestLoading}
+            activeOpacity={0.88}
           >
             {loading ? (
-              <ActivityIndicator color={COLORS.text} size="small" />
+              <ActivityIndicator color="#000000" size="small" />
             ) : (
-              <Text style={styles.submitButtonText}>CREATE ACCOUNT</Text>
+              <Text style={styles.primaryButtonText}>Get Started</Text>
             )}
           </TouchableOpacity>
-        </View>
 
-        {/* Link to SignIn */}
-        <View style={styles.footerContainer}>
-          <Text style={styles.footerText}>Already registered? </Text>
-          <TouchableOpacity onPress={handleGoToSignIn} activeOpacity={0.7}>
-            <Text style={styles.linkText}>Sign In</Text>
+          <TouchableOpacity
+            style={styles.guestButton}
+            onPress={handleQuickDemo}
+            disabled={loading || guestLoading}
+            activeOpacity={0.8}
+          >
+            {guestLoading ? (
+              <ActivityIndicator color={COLORS.accent} size="small" />
+            ) : (
+              <Text style={styles.guestButtonText}>Continue Without Signing In</Text>
+            )}
           </TouchableOpacity>
+
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>Already have an account? </Text>
+            <TouchableOpacity onPress={handleGoToLogin}>
+              <Text style={styles.footerLink}>Log In</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.legalNotice}>
+            By continuing, you agree to AniFit’s{' '}
+            <Text style={styles.legalLink} onPress={() => setActivePolicy('terms')}>
+              Terms of Service
+            </Text>
+            ,{' '}
+            <Text style={styles.legalLink} onPress={() => setActivePolicy('privacy')}>
+              Privacy Policy
+            </Text>
+            , and{' '}
+            <Text style={styles.legalLink} onPress={() => setActivePolicy('health')}>
+              Health Disclaimer
+            </Text>
+            .
+          </Text>
         </View>
       </ScrollView>
+
+      <LegalPolicyModal
+        visible={activePolicy !== null}
+        policyKey={activePolicy}
+        onClose={() => setActivePolicy(null)}
+      />
     </KeyboardAvoidingView>
   );
 };
-
-export default SignUpScreen;
 
 const styles = StyleSheet.create({
   container: {
@@ -266,148 +233,142 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 24,
+  },
+  heroBanner: {
     paddingHorizontal: 24,
-    paddingVertical: 40,
+    paddingTop: Platform.OS === 'ios' ? 64 : 44,
+    paddingBottom: 24,
   },
-  headerContainer: {
-    alignItems: 'center',
-    marginBottom: 28,
-  },
-  badge: {
-    backgroundColor: 'rgba(255, 107, 74, 0.12)',
-    borderColor: 'rgba(255, 107, 74, 0.3)',
+  badgePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#261208',
     borderWidth: 1,
+    borderColor: '#4D220F',
     paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 16,
+    paddingVertical: 5,
+    borderRadius: 20,
     marginBottom: 12,
   },
-  badgeText: {
+  badgePillText: {
     color: COLORS.accent,
     fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.5,
+    fontWeight: '800',
+    letterSpacing: 1.2,
   },
-  logoTitle: {
-    fontSize: 44,
-    fontWeight: '900',
+  heroHeadline: {
     color: COLORS.text,
-    letterSpacing: 3,
+    fontSize: 32,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+    marginBottom: 6,
   },
-  logoAccent: {
-    color: COLORS.accent,
-  },
-  subtitle: {
+  heroSubline: {
     color: COLORS.textSecondary,
     fontSize: 14,
-    marginTop: 8,
-    textAlign: 'center',
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    padding: 24,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
     borderWidth: 1,
     borderColor: COLORS.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  cardTitle: {
-    color: COLORS.text,
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 20,
-  },
-  errorContainer: {
-    backgroundColor: COLORS.errorBg,
-    borderColor: COLORS.errorBorder,
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 16,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 20,
   },
   errorText: {
     color: COLORS.errorText,
     fontSize: 13,
-    lineHeight: 18,
+    marginBottom: 12,
   },
   inputGroup: {
     marginBottom: 16,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
   },
   inputLabel: {
     color: COLORS.textSecondary,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1,
-    marginBottom: 8,
+    marginBottom: 6,
   },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.bg,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+  showHideText: {
+    color: COLORS.accent,
+    fontSize: 11,
+    fontWeight: '800',
   },
   input: {
-    flex: 1,
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
     color: COLORS.text,
     fontSize: 15,
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
-  passwordInput: {
-    paddingRight: 8,
+  primaryButton: {
+    backgroundColor: COLORS.accent,
+    borderRadius: 16,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
   },
-  togglePasswordButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  togglePasswordText: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
+  primaryButtonText: {
+    color: '#000000',
+    fontSize: 16,
+    fontWeight: '900',
     letterSpacing: 0.5,
   },
-  submitButton: {
-    backgroundColor: COLORS.accent,
-    borderRadius: 12,
-    paddingVertical: 16,
+  guestButton: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 10,
-    shadowColor: COLORS.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    elevation: 5,
+    marginTop: 12,
   },
-  submitButtonDisabled: {
-    opacity: 0.6,
-  },
-  submitButtonText: {
+  guestButtonText: {
     color: COLORS.text,
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 1.2,
+    fontSize: 13,
+    fontWeight: '700',
   },
-  footerContainer: {
+  footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 28,
+    marginTop: 20,
   },
   footerText: {
     color: COLORS.textSecondary,
-    fontSize: 14,
+    fontSize: 13,
   },
-  linkText: {
+  footerLink: {
     color: COLORS.accent,
-    fontSize: 14,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  legalNotice: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+    lineHeight: 17,
+    textAlign: 'center',
+    marginTop: 14,
+  },
+  legalLink: {
+    color: COLORS.textSecondary,
+    textDecorationLine: 'underline',
     fontWeight: '700',
   },
 });
+
+export default SignUpScreen;

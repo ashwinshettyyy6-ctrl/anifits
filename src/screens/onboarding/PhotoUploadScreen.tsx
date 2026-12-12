@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   StatusBar,
-  SafeAreaView,
   Image,
   Dimensions,
   Alert,
@@ -13,6 +12,7 @@ import {
   ActivityIndicator,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import characters from '../../constants/characters';
 import OnboardingContext, { useOnboarding } from '../../contexts/OnboardingContext';
@@ -20,15 +20,15 @@ import OnboardingContext, { useOnboarding } from '../../contexts/OnboardingConte
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const COLORS = {
-  bg: '#0E0D16',
-  surface: '#1E1C2B',
-  surfaceLight: '#2A2840',
-  accent: '#FF6B4A',
+  bg: '#0A0A0C',
+  surface: '#141418',
+  surfaceLight: '#1E1E24',
+  accent: '#FF5E1E',
   text: '#FFFFFF',
-  textSecondary: '#9B99A9',
-  border: '#2E2C3F',
-  cyanGlow: '#4AFFD4',
-  green: '#4AFF8B',
+  textSecondary: '#8E8E93',
+  border: '#222228',
+  cyanGlow: '#FF5E1E',
+  green: '#34C759',
 };
 
 interface PhotoUploadScreenProps {
@@ -67,7 +67,7 @@ export const PhotoUploadScreen: React.FC<PhotoUploadScreenProps> = ({ navigation
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'] as any,
         allowsEditing: true,
         aspect: [3, 4],
         quality: 0.85,
@@ -138,10 +138,9 @@ export const PhotoUploadScreen: React.FC<PhotoUploadScreenProps> = ({ navigation
 
         {/* Title */}
         <View style={styles.titleSection}>
-          <Text style={styles.eyebrow}>PHYSIQUE INITIALIZATION</Text>
-          <Text style={styles.mainTitle}>Let's see where you're starting</Text>
+          <Text style={styles.mainTitle}>Baseline Photo</Text>
           <Text style={styles.subTitle}>
-            Upload a baseline photo to compare against {targetAvatarName} and formulate your 12-week gap analysis.
+            Optional progress check against {targetAvatarName}.
           </Text>
         </View>
 
@@ -159,24 +158,20 @@ export const PhotoUploadScreen: React.FC<PhotoUploadScreenProps> = ({ navigation
                 <View style={styles.cornerBL} /><View style={styles.cornerBR} />
               </View>
               <TouchableOpacity activeOpacity={0.85} onPress={pickImage} style={styles.retakeFloatingButton}>
-                <Text style={styles.retakeIcon}>🔄</Text>
                 <Text style={styles.retakeButtonText}>Retake Photo</Text>
               </TouchableOpacity>
             </View>
           ) : (
             <View style={styles.dashedUploadBox}>
-              <View style={styles.cameraIconRing}><Text style={styles.cameraEmoji}>📷</Text></View>
-              <Text style={styles.dashedUploadHeading}>Upload Full Body Photo</Text>
+              <Text style={styles.dashedUploadHeading}>Upload Body Photo</Text>
               <Text style={styles.dashedUploadSubtext}>
-                Front pose in good lighting. We map muscle symmetry, posture & V-taper deltas.
+                Front pose in good lighting.
               </Text>
               <View style={styles.uploadButtonGroup}>
                 <TouchableOpacity activeOpacity={0.85} onPress={takePhoto} style={styles.actionPillPrimary}>
-                  <Text style={styles.pillEmoji}>📸</Text>
                   <Text style={styles.actionPillTextPrimary}>Take Photo</Text>
                 </TouchableOpacity>
                 <TouchableOpacity activeOpacity={0.85} onPress={pickImage} style={styles.actionPillSecondary}>
-                  <Text style={styles.pillEmoji}>📁</Text>
                   <Text style={styles.actionPillTextSecondary}>Browse Gallery</Text>
                 </TouchableOpacity>
               </View>
@@ -186,11 +181,10 @@ export const PhotoUploadScreen: React.FC<PhotoUploadScreenProps> = ({ navigation
 
         {/* Privacy Notice */}
         <View style={styles.privacyCard}>
-          <Text style={styles.privacyShieldEmoji}>🛡️</Text>
           <View style={styles.privacyTextContainer}>
-            <Text style={styles.privacyHeading}>100% Secure & Private</Text>
+            <Text style={styles.privacyHeading}>Private</Text>
             <Text style={styles.privacyParagraph}>
-              Your photos are analyzed locally or encrypted in transit. Never published, shared, or used for model training.
+              Stored privately on your device.
             </Text>
           </View>
         </View>
@@ -207,13 +201,10 @@ export const PhotoUploadScreen: React.FC<PhotoUploadScreenProps> = ({ navigation
               {analyzing ? (
                 <View style={styles.analyzingRow}>
                   <ActivityIndicator color="#FFFFFF" size="small" />
-                  <Text style={styles.analyzingButtonText}>CALIBRATING ANIME STATS...</Text>
+                  <Text style={styles.analyzingButtonText}>CALIBRATING STATS...</Text>
                 </View>
               ) : (
-                <>
-                  <Text style={styles.analyzeButtonText}>ANALYZE MY PHOTO</Text>
-                  <Text style={styles.analyzeArrow}>➔</Text>
-                </>
+                <Text style={styles.analyzeButtonText}>ANALYZE MY PHOTO</Text>
               )}
             </TouchableOpacity>
           </Animated.View>

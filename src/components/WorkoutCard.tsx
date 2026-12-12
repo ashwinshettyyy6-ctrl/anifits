@@ -90,13 +90,9 @@ export const WorkoutCard: React.FC<WorkoutCardProps> = ({
 
         {isCompleted ? (
           <View style={styles.completedPill}>
-            <Text style={styles.completedPillText}>✓ COMPLETE</Text>
+            <Text style={styles.completedPillText}>COMPLETE</Text>
           </View>
-        ) : (
-          <Text style={styles.cardEmoji}>
-            {workout.thumbnailEmoji || '⚡'}
-          </Text>
-        )}
+        ) : null}
       </View>
 
       {/* Workout Title */}
@@ -107,7 +103,6 @@ export const WorkoutCard: React.FC<WorkoutCardProps> = ({
       {/* Meta Stats Row */}
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
-          <Text style={styles.statIcon}>🎯</Text>
           <Text style={styles.statValue}>
             {workout.exerciseCount}{' '}
             <Text style={styles.statLabel}>exercises</Text>
@@ -117,7 +112,6 @@ export const WorkoutCard: React.FC<WorkoutCardProps> = ({
         <View style={styles.statDivider} />
 
         <View style={styles.statItem}>
-          <Text style={styles.statIcon}>⏱️</Text>
           <Text style={styles.statValue}>
             {formattedTime}
           </Text>
@@ -126,7 +120,6 @@ export const WorkoutCard: React.FC<WorkoutCardProps> = ({
         <View style={styles.statDivider} />
 
         <View style={styles.statItem}>
-          <Text style={styles.statIcon}>⚡</Text>
           <Text style={styles.statValue}>
             {workout.repCount} <Text style={styles.statLabel}>reps</Text>
           </Text>

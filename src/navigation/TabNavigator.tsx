@@ -1,21 +1,25 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
+import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Screens
 import HomeScreen from '../screens/main/HomeScreen';
 import TrainScreen from '../screens/main/TrainScreen';
-import StoreScreen from '../screens/main/StoreScreen';
+import CalorieTrackerScreen from '../screens/main/CalorieTrackerScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
 import CameraScreen from '../screens/workout/CameraScreen';
 import CompletionScreen from '../screens/workout/CompletionScreen';
+import { useAuth } from '../contexts/AuthContext';
+import { getCharacterById } from '../constants/characters';
 
-// Design tokens
 const TAB_COLORS = {
-  bg: '#0E0D16',
-  border: '#1E1C2B',
-  active: '#FF6B4A',
+  bg: '#141418',
+  border: '#222228',
+  active: '#FF5E1E', // Athletic Yellow
+  activeBg: '#FF5E1E', // Warm Amber circle
   inactive: '#6B6980',
   white: '#FFFFFF',
 };
@@ -23,7 +27,7 @@ const TAB_COLORS = {
 export type MainTabParamList = {
   Home: undefined;
   Train: { workoutId?: string } | undefined;
-  Store: undefined;
+  Calories: undefined;
   Profile: undefined;
 };
 
@@ -40,60 +44,103 @@ export type MainStackParamList = {
   } | undefined;
   Completion: {
     reps?: number;
-    xpEarned?: number;
-    initialXp?: number;
-    nextLevelXp?: number;
     workoutTime?: string;
     streakDays?: number;
+    trainingStreak?: number;
+    longestStreak?: number;
     workoutsToday?: number;
+    totalWorkouts?: number;
     characterEmoji?: string;
-    currentLevel?: number;
-    didLevelUp?: boolean;
+    characterName?: string;
   } | undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<MainStackParamList>();
 
+type TabRouteName = 'Home' | 'Train' | 'Calories' | 'Profile';
+
 interface TabIconProps {
-  emoji: string;
+  name: TabRouteName;
   focused: boolean;
 }
 
-const TabIconWithDot: React.FC<TabIconProps> = ({ emoji, focused }) => {
+const TabVectorIcon: React.FC<TabIconProps> = ({ name, focused }) => {
+  const stroke = focused ? '#000000' : '#8E8E93';
   return (
-    <View style={styles.iconContainer}>
-      <Text style={[styles.tabEmoji, focused ? styles.tabEmojiActive : styles.tabEmojiInactive]}>
-        {emoji}
-      </Text>
-      <View style={[styles.dotIndicator, focused ? styles.dotIndicatorActive : styles.dotIndicatorHidden]} />
+    <View style={[styles.iconContainer, focused && styles.iconContainerActive]}>
+      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+        {name === 'Home' && (
+          <Path
+            d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6h-5v6H4a1 1 0 01-1-1v-9.5z"
+            stroke={stroke}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+        {name === 'Train' && (
+          <Path
+            d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"
+            stroke={stroke}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+        {name === 'Calories' && (
+          <>
+            <Rect
+              x={5}
+              y={11}
+              width={14}
+              height={10}
+              rx={2}
+              stroke={stroke}
+              strokeWidth={2}
+            />
+            <Path
+              d="M8 11V7a4 4 0 018 0v4"
+              stroke={stroke}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+          </>
+        )}
+        {name === 'Profile' && (
+          <>
+            <Circle cx={12} cy={8} r={4} stroke={stroke} strokeWidth={2} />
+            <Path
+              d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"
+              stroke={stroke}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+          </>
+        )}
+      </Svg>
     </View>
   );
 };
 
 export const BottomTabNavigator: React.FC = () => {
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 12);
+
   return (
     <Tab.Navigator
       initialRouteName="Home"
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: TAB_COLORS.active,
-        tabBarInactiveTintColor: TAB_COLORS.inactive,
+        tabBarShowLabel: false,
         tabBarStyle: {
           backgroundColor: TAB_COLORS.bg,
           borderTopColor: TAB_COLORS.border,
           borderTopWidth: 1,
-          height: 85,
-          paddingTop: 10,
-          paddingBottom: Platform.OS === 'ios' ? 26 : 12,
-          elevation: 0,
-          shadowOpacity: 0,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '700',
-          letterSpacing: 0.3,
-          marginTop: 2,
+          height: 60 + bottomInset,
+          paddingTop: 8,
+          paddingBottom: bottomInset,
+          elevation: 8,
         },
         tabBarHideOnKeyboard: true,
       }}
@@ -102,9 +149,8 @@ export const BottomTabNavigator: React.FC = () => {
         name="Home"
         component={HomeScreen}
         options={{
-          tabBarLabel: 'Home',
           tabBarIcon: ({ focused }) => (
-            <TabIconWithDot emoji="🏠" focused={focused} />
+            <TabVectorIcon name="Home" focused={focused} />
           ),
         }}
       />
@@ -112,19 +158,17 @@ export const BottomTabNavigator: React.FC = () => {
         name="Train"
         component={TrainScreen}
         options={{
-          tabBarLabel: 'Workout',
           tabBarIcon: ({ focused }) => (
-            <TabIconWithDot emoji="⚔️" focused={focused} />
+            <TabVectorIcon name="Train" focused={focused} />
           ),
         }}
       />
       <Tab.Screen
-        name="Store"
-        component={StoreScreen}
+        name="Calories"
+        component={CalorieTrackerScreen}
         options={{
-          tabBarLabel: 'Store',
           tabBarIcon: ({ focused }) => (
-            <TabIconWithDot emoji="🛒" focused={focused} />
+            <TabVectorIcon name="Calories" focused={focused} />
           ),
         }}
       />
@@ -132,9 +176,8 @@ export const BottomTabNavigator: React.FC = () => {
         name="Profile"
         component={ProfileScreen}
         options={{
-          tabBarLabel: 'Profile',
           tabBarIcon: ({ focused }) => (
-            <TabIconWithDot emoji="👤" focused={focused} />
+            <TabVectorIcon name="Profile" focused={focused} />
           ),
         }}
       />
@@ -144,6 +187,7 @@ export const BottomTabNavigator: React.FC = () => {
 
 // Camera screen modal wrapper bridging react-navigation and CameraScreen callbacks
 const CameraModalScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
+  const { profile, completeWorkoutSession } = useAuth();
   const params = route.params || {};
 
   return (
@@ -153,21 +197,24 @@ const CameraModalScreen: React.FC<{ navigation: any; route: any }> = ({ navigati
       totalSets={params.totalSets}
       restDurationSeconds={params.restDurationSeconds}
       onBack={() => navigation.goBack()}
-      onComplete={(summary) => {
+      onComplete={async (summary) => {
         const minutes = Math.floor(summary.durationSeconds / 60);
         const seconds = summary.durationSeconds % 60;
         const formattedTime = `${minutes}:${seconds.toString().padStart(2, '0')}`;
-        const xpEarned = Math.max(summary.totalReps * 15, 100);
+
+        const updatedStreak = await completeWorkoutSession(summary.totalReps);
+        const activeCharacter = getCharacterById(profile?.selected_character_id || 'toji-zenin');
 
         navigation.navigate('Completion', {
           reps: summary.totalReps,
-          xpEarned,
           workoutTime: formattedTime,
-          streakDays: 7,
-          workoutsToday: 1,
-          characterEmoji: '⚔️',
-          currentLevel: 1,
-          didLevelUp: false,
+          streakDays: updatedStreak.currentStreak,
+          trainingStreak: updatedStreak.trainingStreak,
+          longestStreak: updatedStreak.longestStreak,
+          workoutsToday: updatedStreak.workoutsToday,
+          totalWorkouts: updatedStreak.totalWorkouts,
+          characterEmoji: activeCharacter?.silhouetteEmoji || '⚡',
+          characterName: activeCharacter?.name || 'Toji Zenin',
         });
       }}
     />
@@ -188,15 +235,12 @@ const CompletionModalScreen: React.FC<{ navigation: any; route: any }> = ({ navi
   );
 };
 
-/**
- * TabNavigator: Exports MainTabs with modal stack on top for CameraScreen and CompletionScreen.
- */
 export const TabNavigator: React.FC = () => {
   return (
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: TAB_COLORS.bg },
+        contentStyle: { backgroundColor: '#0A0A0C' },
       }}
     >
       <Stack.Screen
@@ -240,36 +284,25 @@ export default TabNavigator;
 
 const styles = StyleSheet.create({
   iconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    height: 36,
+  },
+  iconContainerActive: {
+    backgroundColor: TAB_COLORS.activeBg,
+    shadowColor: TAB_COLORS.activeBg,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.5,
+    shadowRadius: 6,
+    elevation: 4,
   },
   tabEmoji: {
-    fontSize: 21,
+    fontSize: 20,
+    opacity: 0.5,
   },
   tabEmojiActive: {
     opacity: 1,
-    transform: [{ scale: 1.05 }],
-  },
-  tabEmojiInactive: {
-    opacity: 0.65,
-    transform: [{ scale: 1.0 }],
-  },
-  dotIndicator: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    marginTop: 3,
-  },
-  dotIndicatorActive: {
-    backgroundColor: TAB_COLORS.active,
-    shadowColor: TAB_COLORS.active,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.9,
-    shadowRadius: 3,
-    elevation: 3,
-  },
-  dotIndicatorHidden: {
-    backgroundColor: 'transparent',
   },
 });

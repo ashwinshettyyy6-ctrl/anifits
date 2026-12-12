@@ -1,0 +1,790 @@
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Dimensions,
+  PanResponder,
+  Platform,
+  Image,
+} from 'react-native';
+import { GLView, ExpoWebGLRenderingContext } from 'expo-gl';
+import { Asset } from 'expo-asset';
+import { File as ExpoFile, Paths } from 'expo-file-system';
+import * as THREE from 'three';
+import * as Haptics from 'expo-haptics';
+import { Character, getCharacterImageSource } from '../constants/characters';
+import { CHARACTER_MODELS } from '../constants/characterModels';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const VIEWPORT_H = Math.min(340, Math.round(SCREEN_WIDTH * 0.84));
+
+const ACCENT: Record<string, string> = {
+  'toji-zenin':   '#FF5E1E',
+  'zoro':         '#30D158',
+  'saitama':      '#FFD60A',
+  'goku':         '#FF9F0A',
+  'vegeta':       '#0A84FF',
+  'asta':         '#FF453A',
+  'sung-jin-woo': '#BF5AF2',
+  'gojo':         '#5AC8FA',
+  'garou':        '#FF9F0A',
+  'escanor':      '#FFD60A',
+  'baki':         '#FF453A',
+  'yujiro':       '#FF3B30',
+  'levi':         '#64D2FF',
+  'eren':         '#30D158',
+  'ichigo':       '#FF5E1E',
+  'tanjiro':      '#30D158',
+  'rengoku':      '#FF5E1E',
+  'all-might':    '#FFD60A',
+  'rock-lee':     '#30D158',
+  'kenshiro':     '#0A84FF',
+  'maki-zenin':   '#FF5E1E',
+  'nobara':       '#FF9F0A',
+  'yoruichi':     '#BF5AF2',
+  'mikasa':       '#FF453A',
+  'mirko':        '#FFD60A',
+  'erza':         '#FF453A',
+  'tsunade':      '#30D158',
+  'android-18':   '#64D2FF',
+  'mereoleona':   '#FF5E1E',
+  'sakura':       '#FF2D55',
+};
+
+interface RenderablePart {
+  mesh: THREE.Mesh;
+  color: [number, number, number];
+  emissive: number;
+  ambientBoost: number;
+  texture: WebGLTexture;
+  posBuffer: WebGLBuffer;
+  normBuffer: WebGLBuffer;
+  uvBuffer: WebGLBuffer;
+  idxBuffer: WebGLBuffer | null;
+  count: number;
+  indexed: boolean;
+}
+
+interface UnpackedMeshV2 {
+  positions: Float32Array;
+  normals: Float32Array;
+  uvs: Float32Array;
+  indices: Uint16Array;
+  texUri: string;
+}
+
+const VERT_SRC = `
+  attribute vec3 aPosition;
+  attribute vec3 aNormal;
+  attribute vec2 aUv;
+  uniform mat4 uProjView;
+  uniform mat4 uModel;
+  uniform mat3 uNormalMat;
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+  void main() {
+    vec4 worldPos = uModel * vec4(aPosition, 1.0);
+    vWorldPos = worldPos.xyz;
+    vNormal = normalize(uNormalMat * aNormal);
+    vUv = aUv;
+    gl_Position = uProjView * worldPos;
+  }
+`;
+
+const FRAG_SRC = `
+  precision mediump float;
+  varying vec3 vNormal;
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+  uniform sampler2D uTex;
+  uniform vec3 uColor;
+  uniform vec3 uRimColor;
+  uniform vec3 uCameraPos;
+  uniform float uEmissive;
+  uniform float uAmbientBoost;
+  void main() {
+    vec3 N = normalize(vNormal);
+    vec3 L1 = normalize(vec3(2.2, 3.6, 3.4));
+    vec3 L2 = normalize(vec3(-2.4, 1.4, -2.0));
+    vec3 V = normalize(uCameraPos - vWorldPos);
+
+    float diff1 = max(dot(N, L1), 0.0);
+    float cel = smoothstep(0.10, 0.45, diff1) * 0.50 + diff1 * 0.50;
+    float diff2 = max(dot(N, L2), 0.0) * 0.34;
+
+    float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.42;
+    vec3 H = normalize(L1 + V);
+    float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.14;
+
+    vec3 texRgb = texture2D(uTex, vUv).rgb;
+    vec3 albedo = texRgb * uColor;
+    vec3 base = albedo * (uAmbientBoost + cel * 0.45 + diff2)
+              + uRimColor * (rim + uEmissive * 0.9)
+              + vec3(1.0) * spec;
+
+    gl_FragColor = vec4(clamp(base, 0.0, 1.0), 1.0);
+  }
+`;
+
+function compileShader(gl: ExpoWebGLRenderingContext, type: number, src: string): WebGLShader {
+  const shader = gl.createShader(type);
+  if (!shader) throw new Error('Failed to create GL shader');
+  gl.shaderSource(shader, src);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const info = gl.getShaderInfoLog(shader) || 'Unknown shader compile error';
+    gl.deleteShader(shader);
+    throw new Error(info);
+  }
+  return shader;
+}
+
+function linkProgram(gl: ExpoWebGLRenderingContext, vsSrc: string, fsSrc: string): WebGLProgram {
+  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+  const prog = gl.createProgram();
+  if (!prog) throw new Error('Failed to create GL program');
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    const info = gl.getProgramInfoLog(prog) || 'Unknown link error';
+    gl.deleteProgram(prog);
+    throw new Error(info);
+  }
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  return prog;
+}
+
+function hexToRgbTuple(hex: number): [number, number, number] {
+  const c = new THREE.Color(hex);
+  return [c.r, c.g, c.b];
+}
+
+function createWhiteTexture(gl: ExpoWebGLRenderingContext): WebGLTexture {
+  const tex = gl.createTexture()!;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.RGBA,
+    1,
+    1,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    new Uint8Array([255, 255, 255, 255])
+  );
+  return tex;
+}
+
+function addPrimitivePart(
+  parent: THREE.Object3D,
+  geometry: THREE.BufferGeometry,
+  colorHex: number,
+  emissive: number,
+  texture: WebGLTexture,
+  gl: ExpoWebGLRenderingContext,
+  parts: RenderablePart[],
+  pos?: [number, number, number],
+  rot?: [number, number, number]
+): THREE.Mesh {
+  const mat = new THREE.MeshBasicMaterial();
+  const mesh = new THREE.Mesh(geometry, mat);
+  if (pos) mesh.position.set(pos[0], pos[1], pos[2]);
+  if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
+  parent.add(mesh);
+
+  const posAttr = geometry.getAttribute('position') as THREE.BufferAttribute;
+  const normAttr = geometry.getAttribute('normal') as THREE.BufferAttribute;
+  const idxAttr = geometry.getIndex();
+  const zeroUvs = new Float32Array(posAttr.count * 2);
+
+  const posBuffer = gl.createBuffer()!;
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(posAttr.array), gl.STATIC_DRAW);
+
+  const normBuffer = gl.createBuffer()!;
+  gl.bindBuffer(gl.ARRAY_BUFFER, normBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normAttr.array), gl.STATIC_DRAW);
+
+  const uvBuffer = gl.createBuffer()!;
+  gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, zeroUvs, gl.STATIC_DRAW);
+
+  let idxBuffer: WebGLBuffer | null = null;
+  let count = posAttr.count;
+  let indexed = false;
+
+  if (idxAttr) {
+    idxBuffer = gl.createBuffer()!;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idxAttr.array), gl.STATIC_DRAW);
+    count = idxAttr.count;
+    indexed = true;
+  }
+
+  parts.push({
+    mesh,
+    color: hexToRgbTuple(colorHex),
+    emissive,
+    ambientBoost: 0.34,
+    texture,
+    posBuffer,
+    normBuffer,
+    uvBuffer,
+    idxBuffer,
+    count,
+    indexed,
+  });
+
+  return mesh;
+}
+
+async function parseAndCacheAnifV2(characterId: string, bytes: Uint8Array): Promise<UnpackedMeshV2> {
+  if (bytes.byteLength < 36) {
+    throw new Error('Mesh file too small');
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+  if (magic !== 'ANIF') {
+    throw new Error(`Invalid mesh header: ${magic}`);
+  }
+
+  const version = view.getUint32(4, true);
+  if (version !== 2) {
+    throw new Error(`Unsupported mesh version: ${version}`);
+  }
+
+  const vertCount = view.getUint32(8, true);
+  const faceCount = view.getUint32(12, true);
+  const scale = view.getFloat32(16, true);
+  const cx = view.getFloat32(20, true);
+  const cy = view.getFloat32(24, true);
+  const cz = view.getFloat32(28, true);
+  const texLen = view.getUint32(32, true);
+
+  const posOffset = 36;
+  const normOffset = posOffset + vertCount * 6;
+  const uvOffset = normOffset + vertCount * 3;
+  const idxOffset = uvOffset + vertCount * 4;
+  const texOffset = idxOffset + faceCount * 6;
+  const expectedLen = texOffset + texLen;
+  if (bytes.byteLength < expectedLen) {
+    throw new Error(`Truncated mesh (${bytes.byteLength} < ${expectedLen})`);
+  }
+
+  const positions = new Float32Array(vertCount * 3);
+  const normals = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const indices = new Uint16Array(faceCount * 3);
+
+  const invScale = scale / 32767.0;
+  for (let i = 0; i < vertCount; i++) {
+    const pBase = posOffset + i * 6;
+    const i3 = i * 3;
+    positions[i3] = view.getInt16(pBase, true) * invScale + cx;
+    positions[i3 + 1] = view.getInt16(pBase + 2, true) * invScale + cy;
+    positions[i3 + 2] = view.getInt16(pBase + 4, true) * invScale + cz;
+
+    const nBase = normOffset + i3;
+    normals[i3] = view.getInt8(nBase) / 127.0;
+    normals[i3 + 1] = view.getInt8(nBase + 1) / 127.0;
+    normals[i3 + 2] = view.getInt8(nBase + 2) / 127.0;
+
+    const uBase = uvOffset + i * 4;
+    const i2 = i * 2;
+    uvs[i2] = view.getUint16(uBase, true) / 65535.0;
+    uvs[i2 + 1] = view.getUint16(uBase + 2, true) / 65535.0;
+  }
+
+  for (let i = 0; i < faceCount * 3; i++) {
+    indices[i] = view.getUint16(idxOffset + i * 2, true);
+  }
+
+  const jpegBytes = bytes.slice(texOffset, texOffset + texLen);
+  let texUri: string;
+  if (Platform.OS === 'web') {
+    const blob = new Blob([jpegBytes], { type: 'image/jpeg' });
+    texUri = URL.createObjectURL(blob);
+  } else {
+    const safeId = characterId.replace(/[^a-z0-9_]/gi, '_');
+    const texFile = new ExpoFile(Paths.cache, `anif_tex_${safeId}_v2.jpg`);
+    await texFile.write(jpegBytes);
+    texUri = texFile.uri;
+  }
+
+  return { positions, normals, uvs, indices, texUri };
+}
+
+async function loadCharacterMeshAsset(characterId: string): Promise<UnpackedMeshV2> {
+  const mod = CHARACTER_MODELS[characterId] ?? CHARACTER_MODELS['toji-zenin'];
+  const asset = Asset.fromModule(mod);
+  await asset.downloadAsync();
+  const uri = asset.localUri || asset.uri;
+  if (!uri) {
+    throw new Error(`Missing mesh URI for ${characterId}`);
+  }
+
+  let bytes: Uint8Array;
+  if (Platform.OS === 'web') {
+    const resp = await fetch(uri);
+    bytes = new Uint8Array(await resp.arrayBuffer());
+  } else {
+    const file = new ExpoFile(uri);
+    bytes = await file.bytes();
+  }
+
+  return parseAndCacheAnifV2(characterId, bytes);
+}
+
+function buildStageScene(gl: ExpoWebGLRenderingContext, accentHex: string) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  const particlesGroup = new THREE.Group();
+  root.add(body);
+  root.add(particlesGroup);
+
+  const parts: RenderablePart[] = [];
+  const accentNum = parseInt(accentHex.replace('#', ''), 16);
+  const whiteTex = createWhiteTexture(gl);
+
+  // Pedestal Base + Glowing Energy Ring
+  addPrimitivePart(
+    root,
+    new THREE.CylinderGeometry(0.95, 1.08, 0.12, 28),
+    0x1a1a24,
+    0.0,
+    whiteTex,
+    gl,
+    parts,
+    [0, -1.48, 0]
+  );
+  const auraRing = addPrimitivePart(
+    root,
+    new THREE.TorusGeometry(1.02, 0.028, 10, 42),
+    accentNum,
+    0.85,
+    whiteTex,
+    gl,
+    parts,
+    [0, -1.41, 0],
+    [Math.PI / 2, 0, 0]
+  );
+
+  // Orbiting Energy Particles
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const radius = 0.92 + (i % 3) * 0.14;
+    addPrimitivePart(
+      particlesGroup,
+      new THREE.OctahedronGeometry(0.026, 0),
+      accentNum,
+      0.95,
+      whiteTex,
+      gl,
+      parts,
+      [Math.cos(a) * radius, -0.95 + (i % 6) * 0.36, Math.sin(a) * radius]
+    );
+  }
+
+  return { root, body, auraRing, particlesGroup, parts, rimColor: hexToRgbTuple(accentNum) };
+}
+
+interface Props {
+  character: Character;
+}
+
+class GLSafeBoundary extends React.Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { fallback: React.ReactNode; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+  componentDidCatch(err: any) {
+    console.warn('Model3DViewer boundary caught:', err);
+  }
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
+export const Model3DViewer: React.FC<Props> = ({ character }) => {
+  const accent = useMemo(
+    () => ACCENT[character.id] ?? character.accentColor ?? '#FF5E1E',
+    [character.id, character.accentColor]
+  );
+
+  const [meshLoaded, setMeshLoaded] = useState(false);
+  const [glError, setGlError] = useState<string | null>(null);
+
+  const yawRef = useRef(0.24);
+  const pitchRef = useRef(0.06);
+  const startYawRef = useRef(0.24);
+  const startPitchRef = useRef(0.06);
+  const isDraggingRef = useRef(false);
+  const rafRef = useRef<number | null>(null);
+  const disposedRef = useRef(false);
+  const lastQuadRef = useRef(-1);
+
+  useEffect(() => {
+    disposedRef.current = false;
+    setGlError(null);
+    setMeshLoaded(false);
+    yawRef.current = 0.24;
+    pitchRef.current = 0.06;
+
+    return () => {
+      disposedRef.current = true;
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [character.id]);
+
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_e, g) =>
+        Math.abs(g.dx) > 2 || Math.abs(g.dy) > 2,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        isDraggingRef.current = true;
+        startYawRef.current = yawRef.current;
+        startPitchRef.current = pitchRef.current;
+      },
+      onPanResponderRelease: () => {
+        isDraggingRef.current = false;
+      },
+      onPanResponderTerminate: () => {
+        isDraggingRef.current = false;
+      },
+      onPanResponderMove: (_e, g) => {
+        const nextYaw = startYawRef.current + g.dx * 0.012;
+        const nextPitch = Math.max(-0.35, Math.min(0.42, startPitchRef.current + g.dy * 0.006));
+        yawRef.current = nextYaw;
+        pitchRef.current = nextPitch;
+
+        const deg = Math.round(((nextYaw * 180) / Math.PI) % 360 + 360) % 360;
+        const quad = Math.round(deg / 90) % 4;
+        if (quad !== lastQuadRef.current) {
+          lastQuadRef.current = quad;
+          if (Platform.OS !== 'web') {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          }
+        }
+      },
+    })
+  ).current;
+
+  const onContextCreate = (gl: ExpoWebGLRenderingContext) => {
+    try {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+
+      const width = Math.max(1, gl.drawingBufferWidth || 600);
+      const height = Math.max(1, gl.drawingBufferHeight || 600);
+
+      gl.viewport(0, 0, width, height);
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.BACK);
+      gl.clearColor(0.039, 0.039, 0.047, 1.0); // #0A0A0C
+
+      const program = linkProgram(gl, VERT_SRC, FRAG_SRC);
+      gl.useProgram(program);
+
+      const aPosition = gl.getAttribLocation(program, 'aPosition');
+      const aNormal = gl.getAttribLocation(program, 'aNormal');
+      const aUv = gl.getAttribLocation(program, 'aUv');
+      const uProjView = gl.getUniformLocation(program, 'uProjView');
+      const uModel = gl.getUniformLocation(program, 'uModel');
+      const uNormalMat = gl.getUniformLocation(program, 'uNormalMat');
+      const uTex = gl.getUniformLocation(program, 'uTex');
+      const uColor = gl.getUniformLocation(program, 'uColor');
+      const uRimColor = gl.getUniformLocation(program, 'uRimColor');
+      const uCameraPos = gl.getUniformLocation(program, 'uCameraPos');
+      const uEmissive = gl.getUniformLocation(program, 'uEmissive');
+      const uAmbientBoost = gl.getUniformLocation(program, 'uAmbientBoost');
+
+      const { root, body, auraRing, particlesGroup, parts, rimColor } = buildStageScene(
+        gl,
+        accent
+      );
+
+      const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 50);
+      camera.position.set(0, 0.12, 4.35);
+      camera.lookAt(0, -0.14, 0);
+      camera.updateMatrixWorld();
+
+      const projViewMat = new THREE.Matrix4().multiplyMatrices(
+        camera.projectionMatrix,
+        camera.matrixWorldInverse
+      );
+      const normalMat = new THREE.Matrix3();
+
+      gl.uniform1i(uTex, 0);
+      gl.uniform3f(uRimColor, rimColor[0], rimColor[1], rimColor[2]);
+      gl.uniform3f(uCameraPos, camera.position.x, camera.position.y, camera.position.z);
+      gl.uniformMatrix4fv(uProjView, false, new Float32Array(projViewMat.elements));
+
+      const charIdAtLaunch = character.id;
+      loadCharacterMeshAsset(charIdAtLaunch)
+        .then(async (unpacked) => {
+          if (disposedRef.current) return;
+
+          const charTex = gl.createTexture()!;
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, charTex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+          if (Platform.OS === 'web') {
+            await new Promise<void>((resolve, reject) => {
+              const imgEl = new (window as any).Image();
+              imgEl.onload = () => {
+                gl.bindTexture(gl.TEXTURE_2D, charTex);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, imgEl);
+                URL.revokeObjectURL(unpacked.texUri);
+                resolve();
+              };
+              imgEl.onerror = reject;
+              imgEl.src = unpacked.texUri;
+            });
+          } else {
+            gl.texImage2D(
+              gl.TEXTURE_2D,
+              0,
+              gl.RGBA,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              { localUri: unpacked.texUri } as any
+            );
+          }
+
+          if (disposedRef.current) return;
+
+          const charMesh = new THREE.Mesh(
+            new THREE.BufferGeometry(),
+            new THREE.MeshBasicMaterial()
+          );
+          body.add(charMesh);
+
+          const posBuffer = gl.createBuffer()!;
+          gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, unpacked.positions, gl.STATIC_DRAW);
+
+          const normBuffer = gl.createBuffer()!;
+          gl.bindBuffer(gl.ARRAY_BUFFER, normBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, unpacked.normals, gl.STATIC_DRAW);
+
+          const uvBuffer = gl.createBuffer()!;
+          gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, unpacked.uvs, gl.STATIC_DRAW);
+
+          const idxBuffer = gl.createBuffer()!;
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuffer);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, unpacked.indices, gl.STATIC_DRAW);
+
+          parts.push({
+            mesh: charMesh,
+            color: [1.0, 1.0, 1.0],
+            emissive: 0.0,
+            ambientBoost: 0.66,
+            texture: charTex,
+            posBuffer,
+            normBuffer,
+            uvBuffer,
+            idxBuffer,
+            count: unpacked.indices.length,
+            indexed: true,
+          });
+
+          setMeshLoaded(true);
+        })
+        .catch((err) => {
+          console.warn('Character mesh load error:', err);
+          if (!disposedRef.current) {
+            setGlError(err?.message || 'Failed to load 3D character mesh');
+          }
+        });
+
+      const startMs = Date.now();
+
+      const renderLoop = () => {
+        if (disposedRef.current) return;
+        rafRef.current = requestAnimationFrame(renderLoop);
+        const t = (Date.now() - startMs) / 1000;
+
+        if (!isDraggingRef.current) {
+          yawRef.current += 0.01;
+        }
+
+        root.rotation.y = yawRef.current;
+        root.rotation.x = pitchRef.current;
+
+        body.position.y = Math.sin(t * 2.0) * 0.016;
+        auraRing.rotation.z = t * 0.8;
+        particlesGroup.rotation.y = -t * 0.65;
+        particlesGroup.position.y = Math.sin(t * 1.6) * 0.03;
+
+        root.updateMatrixWorld(true);
+
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        for (let i = 0; i < parts.length; i++) {
+          const p = parts[i];
+          normalMat.getNormalMatrix(p.mesh.matrixWorld);
+
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, p.texture);
+
+          gl.uniformMatrix4fv(uModel, false, new Float32Array(p.mesh.matrixWorld.elements));
+          gl.uniformMatrix3fv(uNormalMat, false, new Float32Array(normalMat.elements));
+          gl.uniform3f(uColor, p.color[0], p.color[1], p.color[2]);
+          gl.uniform1f(uEmissive, p.emissive);
+          gl.uniform1f(uAmbientBoost, p.ambientBoost);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, p.posBuffer);
+          gl.enableVertexAttribArray(aPosition);
+          gl.vertexAttribPointer(aPosition, 3, gl.FLOAT, false, 0, 0);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, p.normBuffer);
+          gl.enableVertexAttribArray(aNormal);
+          gl.vertexAttribPointer(aNormal, 3, gl.FLOAT, false, 0, 0);
+
+          gl.bindBuffer(gl.ARRAY_BUFFER, p.uvBuffer);
+          gl.enableVertexAttribArray(aUv);
+          gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
+
+          if (p.indexed && p.idxBuffer) {
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.idxBuffer);
+            gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_SHORT, 0);
+          } else {
+            gl.drawArrays(gl.TRIANGLES, 0, p.count);
+          }
+        }
+
+        gl.flush();
+        gl.endFrameEXP();
+      };
+
+      renderLoop();
+    } catch (err: any) {
+      console.warn('GLView 3D init error:', err);
+      setGlError(err?.message || 'GL init failed');
+    }
+  };
+
+  const portraitFallback = (
+    <View style={styles.fallbackStage}>
+      <Image
+        source={getCharacterImageSource(character)}
+        style={styles.fallbackImage}
+        resizeMode="contain"
+      />
+      {glError ? (
+        <Text style={[styles.fallbackTitle, { color: accent }]}>{glError}</Text>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View style={styles.root}>
+      <View style={styles.viewport} {...pan.panHandlers}>
+        {!glError ? (
+          <GLSafeBoundary key={character.id} fallback={portraitFallback}>
+            <GLView
+              key={character.id}
+              style={styles.glView}
+              onContextCreate={onContextCreate}
+            />
+          </GLSafeBoundary>
+        ) : (
+          portraitFallback
+        )}
+
+        {!meshLoaded && !glError && (
+          <View style={styles.loadingPill} pointerEvents="none">
+            <Text style={styles.loadingText}>Loading 3D figure...</Text>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  root: {
+    marginHorizontal: 16,
+    marginBottom: 14,
+  },
+  viewport: {
+    height: VIEWPORT_H,
+    borderRadius: 24,
+    backgroundColor: '#0A0A0C',
+    overflow: 'hidden',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glView: {
+    width: '100%',
+    height: '100%',
+  },
+  fallbackStage: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  fallbackImage: {
+    width: '80%',
+    height: '82%',
+  },
+  fallbackEmoji: {
+    fontSize: 64,
+    marginBottom: 8,
+  },
+  fallbackTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  loadingPill: {
+    position: 'absolute',
+    backgroundColor: 'rgba(10,10,12,0.85)',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  loadingText: {
+    color: '#D1D1D6',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+});
+
+export default Model3DViewer;

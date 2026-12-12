@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,47 +6,70 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
+  Image,
   Alert,
+  Platform,
+  Modal,
 } from 'react-native';
-import {
-  colors,
-  MOCK_LEADERBOARD,
-  DEFAULT_USER_PROFILE,
-  LeaderboardUser,
-} from '../../constants';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
+import { useOnboarding } from '../../contexts/OnboardingContext';
+import {
+  getCharacterById,
+  getCharacterImageSource,
+  ALL_CHARACTERS,
+  Character,
+} from '../../constants/characters';
+import { formatReadableDate, parseLocalDateKey } from '../../services/streakService';
+import LegalPolicyModal from '../../components/LegalPolicyModal';
+import { PolicyKey } from '../../constants/legalPolicies';
 
-interface ProfileScreenProps {
-  navigation?: {
-    navigate: (screen: string, params?: any) => void;
-  };
-}
+const COLORS = {
+  bg: '#0A0A0C',
+  surface: '#141418',
+  surfaceLight: '#1E1E24',
+  accent: '#FF5E1E',
+  accentDark: '#E6A500',
+  text: '#FFFFFF',
+  textSecondary: '#8E8E93',
+  textMuted: '#585860',
+  border: '#222228',
+};
 
-export const ProfileScreen: React.FC<ProfileScreenProps> = () => {
-  const { profile, signOut } = useAuth();
+export const ProfileScreen: React.FC = () => {
+  const insets = useSafeAreaInsets();
+  const { profile, streakData, todayKey, updateProfile, signOut, deleteAccount } = useAuth();
+  const onboarding = useOnboarding?.();
+  const characterId =
+    profile?.selected_character_id ||
+    onboarding?.data?.selected_character_id ||
+    'toji-zenin';
+  const character = getCharacterById(characterId) || ALL_CHARACTERS[0];
+  const displayName = profile?.display_name || character.name.split(' ')[0];
 
-  const displayName = profile?.display_name || DEFAULT_USER_PROFILE.name;
-  const currentStreak = profile?.current_streak ?? DEFAULT_USER_PROFILE.currentStreak;
-  const totalWorkouts = profile?.total_workouts ?? DEFAULT_USER_PROFILE.totalWorkouts;
-  const totalXp = profile?.total_xp ?? DEFAULT_USER_PROFILE.totalXp;
-  const unlockedCount = profile?.characters_unlocked?.length || DEFAULT_USER_PROFILE.charactersUnlocked;
-  const memberSince = DEFAULT_USER_PROFILE.memberSince;
+  const [settingsModalVisible, setSettingsModalVisible] = useState(false);
+  const [filter, setFilter] = useState<'All' | 'Male' | 'Female'>('All');
+  const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
 
-  // Split leaderboard into podium (Top 3) and current user
-  const topThree = MOCK_LEADERBOARD.slice(0, 3);
-  const currentUserEntry =
-    MOCK_LEADERBOARD.find((u) => u.isCurrentUser) || MOCK_LEADERBOARD[6];
+  const todayFormatted = formatReadableDate(parseLocalDateKey(todayKey));
 
-  const handleOpenSettings = () => {
-    Alert.alert(
-      'Hunter Settings',
-      'Guild Preferences:\n• Sound Effects: ON\n• Workout Haptics: ON\n• Rest Voice: Japanese Anime Coach\n• Daily Awakening: 06:30 AM',
-      [{ text: 'Manage Notifications' }, { text: 'Close', style: 'cancel' }]
-    );
+  const filteredCharacters = ALL_CHARACTERS.filter((c) => {
+    if (filter === 'Male') return c.gender === 'male';
+    if (filter === 'Female') return c.gender === 'female';
+    return true;
+  });
+
+  const handleSelectCharacter = (char: Character) => {
+    updateProfile({
+      selected_character_id: char.id,
+      characters_unlocked: ALL_CHARACTERS.map((c) => c.id),
+    });
+    onboarding?.setCharacter?.(char.id);
+    setSettingsModalVisible(false);
   };
 
   const handleSignOut = () => {
-    Alert.alert('Sign Out of Guild', 'Are you sure you want to end your current session?', [
+    Alert.alert('Sign Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign Out',
@@ -54,318 +77,645 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = () => {
         onPress: async () => {
           try {
             await signOut();
-          } catch (err: any) {
-            Alert.alert('Sign Out Error', err?.message || 'Failed to sign out.');
-          }
+          } catch (e) {}
         },
       },
     ]);
   };
 
-  const getRankBadgeStyle = (rank: number) => {
-    if (rank === 1) return { borderColor: '#FFD700', bg: 'rgba(255, 215, 0, 0.15)', icon: '🥇' };
-    if (rank === 2) return { borderColor: '#C0C0C0', bg: 'rgba(192, 192, 192, 0.15)', icon: '🥈' };
-    if (rank === 3) return { borderColor: '#CD7F32', bg: 'rgba(205, 127, 50, 0.15)', icon: '🥉' };
-    return { borderColor: '#FF6B4A', bg: 'rgba(255, 107, 74, 0.15)', icon: `#${rank}` };
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete Account & Data',
+      'This will permanently remove your account, profile settings, and all workout & streak history stored on this device. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Permanently',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteAccount();
+            } catch (e) {}
+          },
+        },
+      ]
+    );
   };
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Top Header */}
-        <View style={styles.topHeader}>
-          <Text style={styles.screenHeading}>HUNTER PROFILE</Text>
-          <TouchableOpacity style={styles.settingsIconButton} onPress={handleOpenSettings} activeOpacity={0.8}>
-            <Text style={styles.settingsIcon}>⚙️</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Profile Card */}
-        <View style={styles.profileCard}>
-          <View style={styles.profileCardGlow} />
-          <View style={styles.profileHeaderRow}>
-            <View style={styles.avatarWrapper}>
-              <View style={styles.avatarCircle}>
-                <Text style={styles.avatarEmoji}>{DEFAULT_USER_PROFILE.avatarEmoji}</Text>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: Math.max(insets.top + 12, 28) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Profile Header */}
+        <View style={styles.profileHeader}>
+          <Image
+            source={getCharacterImageSource(character)}
+            style={styles.avatarImage}
+            resizeMode="cover"
+          />
+          <View style={styles.profileMeta}>
+            <Text style={styles.name}>{displayName}</Text>
+            <Text style={styles.subTitle}>{character.name}</Text>
+            <View style={styles.badgeRow}>
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{character.anime.toUpperCase()}</Text>
               </View>
-              <View style={styles.avatarRankBadge}><Text style={styles.avatarRankText}>S</Text></View>
-            </View>
-
-            <View style={styles.identityCol}>
-              <View style={styles.nameRow}>
-                <Text style={styles.displayName} numberOfLines={1}>{displayName}</Text>
-                <View style={styles.verifiedBadge}><Text style={styles.verifiedIcon}>✓</Text></View>
-              </View>
-              <Text style={styles.userTitle}>{DEFAULT_USER_PROFILE.title}</Text>
-              <Text style={styles.memberSinceText}>{memberSince}</Text>
-            </View>
-          </View>
-
-          {/* Level & XP Strip */}
-          <View style={styles.levelStrip}>
-            <View style={styles.levelStripItem}>
-              <Text style={styles.stripLabel}>CLASS</Text>
-              <Text style={styles.stripValHighlight}>S-Rank</Text>
-            </View>
-            <View style={styles.stripDivider} />
-            <View style={styles.levelStripItem}>
-              <Text style={styles.stripLabel}>CURRENT LEVEL</Text>
-              <Text style={styles.stripVal}>Level {profile?.current_level ?? 7}</Text>
-            </View>
-            <View style={styles.stripDivider} />
-            <View style={styles.levelStripItem}>
-              <Text style={styles.stripLabel}>STATUS</Text>
-              <Text style={styles.stripStatus}>ACTIVE</Text>
             </View>
           </View>
         </View>
 
-        {/* 2x2 Stats Grid (streak, workouts, XP, characters unlocked) */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionHeading}>COMBAT STATISTICS</Text>
-          <Text style={styles.statsSubtitle}>ALL TIME</Text>
-        </View>
-
+        {/* 4 Real Streak & Training Metrics Grid */}
         <View style={styles.statsGrid}>
-          {/* Stat 1: Streak */}
-          <View style={styles.statTile}>
-            <View style={styles.statTileHeader}>
-              <Text style={styles.statTileIcon}>🔥</Text>
-              <Text style={styles.statTileSubLabel}>BEST: 21D</Text>
-            </View>
-            <Text style={[styles.statTileValue, { color: colors.accent }]}>
-              {currentStreak} <Text style={styles.statTileUnit}>Days</Text>
-            </Text>
-            <Text style={styles.statTileLabel}>Daily Streak</Text>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{streakData.currentStreak}</Text>
+            <Text style={styles.statLabel}>STREAK</Text>
           </View>
-
-          {/* Stat 2: Workouts */}
-          <View style={styles.statTile}>
-            <View style={styles.statTileHeader}>
-              <Text style={styles.statTileIcon}>🏋️</Text>
-              <Text style={styles.statTileSubLabel}>32.5 HRS</Text>
-            </View>
-            <Text style={[styles.statTileValue, { color: colors.warning }]}>
-              {totalWorkouts} <Text style={styles.statTileUnit}>Done</Text>
-            </Text>
-            <Text style={styles.statTileLabel}>Total Workouts</Text>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{streakData.trainingStreak}</Text>
+            <Text style={styles.statLabel}>WORKOUTS</Text>
           </View>
-
-          {/* Stat 3: Total XP */}
-          <View style={styles.statTile}>
-            <View style={styles.statTileHeader}>
-              <Text style={styles.statTileIcon}>⚡</Text>
-              <Text style={styles.statTileSubLabel}>TOP 5%</Text>
-            </View>
-            <Text style={[styles.statTileValue, { color: colors.success }]}>
-              {totalXp.toLocaleString()} <Text style={styles.statTileUnit}>XP</Text>
-            </Text>
-            <Text style={styles.statTileLabel}>Total Hunter EXP</Text>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{streakData.longestStreak}</Text>
+            <Text style={styles.statLabel}>BEST</Text>
           </View>
-
-          {/* Stat 4: Characters Unlocked */}
-          <View style={styles.statTile}>
-            <View style={styles.statTileHeader}>
-              <Text style={styles.statTileIcon}>👤</Text>
-              <Text style={styles.statTileSubLabel}>50% ROSTER</Text>
-            </View>
-            <Text style={[styles.statTileValue, { color: '#B98CFF' }]}>
-              {unlockedCount} / {DEFAULT_USER_PROFILE.totalCharacters}
-            </Text>
-            <Text style={styles.statTileLabel}>Heroes Unlocked</Text>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{streakData.totalWorkouts}</Text>
+            <Text style={styles.statLabel}>SESSIONS</Text>
           </View>
         </View>
 
-        {/* Weekly Leaderboard (top 3 gold/silver/bronze + current user) */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionHeading}>WEEKLY GUILD LEADERBOARD</Text>
-          <View style={styles.resetBadge}><Text style={styles.resetText}>RESETS IN 2D</Text></View>
-        </View>
-
-        <View style={styles.leaderboardCard}>
-          {topThree.map((user: LeaderboardUser) => {
-            const rankStyle = getRankBadgeStyle(user.rank);
-            return (
-              <View key={user.id} style={styles.leaderboardRow}>
-                <View style={[styles.rankMedalCircle, { borderColor: rankStyle.borderColor, backgroundColor: rankStyle.bg }]}>
-                  <Text style={styles.rankMedalIcon}>{rankStyle.icon}</Text>
-                </View>
-                <View style={styles.leaderAvatar}><Text style={styles.leaderAvatarEmoji}>{user.avatarEmoji}</Text></View>
-                <View style={styles.leaderInfo}>
-                  <Text style={styles.leaderName} numberOfLines={1}>{user.name}</Text>
-                  <Text style={styles.leaderMeta}>LVL {user.level} • {user.archetype}</Text>
-                </View>
-                <View style={styles.leaderScoreCol}>
-                  <Text style={styles.leaderXpText}>{user.xp.toLocaleString()} XP</Text>
-                  <Text style={styles.leaderStreak}>🔥 {user.streak}d streak</Text>
-                </View>
-              </View>
-            );
-          })}
-
-          <View style={styles.leaderboardGapRow}>
-            <View style={styles.gapDot} /><View style={styles.gapDot} /><View style={styles.gapDot} />
+        {/* Today's Visit + Training Streak Check */}
+        <View style={styles.dailyStatusCard}>
+          <View style={styles.dailyStatusHeader}>
+            <Text style={styles.dailyStatusTitle}>TODAY</Text>
+            <Text style={styles.dailyStatusDate}>{todayFormatted}</Text>
           </View>
-
-          {/* Current User Highlight Row */}
-          <View style={styles.currentUserRow}>
-            <View style={[styles.rankMedalCircle, { borderColor: colors.accent, backgroundColor: 'rgba(255, 107, 74, 0.2)' }]}>
-              <Text style={styles.currentUserRankText}>#{currentUserEntry.rank}</Text>
+          <View style={styles.dailyStatusRow}>
+            <View style={styles.dailyStatusPillDone}>
+              <Text style={styles.dailyStatusPillDoneText}>Visited</Text>
             </View>
-            <View style={[styles.leaderAvatar, { borderColor: colors.accent }]}>
-              <Text style={styles.leaderAvatarEmoji}>{currentUserEntry.avatarEmoji}</Text>
-            </View>
-            <View style={styles.leaderInfo}>
-              <View style={styles.currentUserTagRow}>
-                <Text style={styles.currentUserName}>{displayName}</Text>
-                <View style={styles.youBadge}><Text style={styles.youBadgeText}>YOU</Text></View>
-              </View>
-              <Text style={styles.leaderMeta}>LVL {currentUserEntry.level} • S-Rank Hunter</Text>
-            </View>
-            <View style={styles.leaderScoreCol}>
-              <Text style={[styles.leaderXpText, { color: colors.accent }]}>{currentUserEntry.xp.toLocaleString()} XP</Text>
-              <Text style={styles.leaderStreak}>🔥 {currentUserEntry.streak}d streak</Text>
+            <View style={streakData.trainedToday ? styles.dailyStatusPillDone : styles.dailyStatusPillPending}>
+              <Text style={streakData.trainedToday ? styles.dailyStatusPillDoneText : styles.dailyStatusPillPendingText}>
+                {streakData.trainedToday
+                  ? `Trained (${streakData.workoutsToday})`
+                  : 'Train Today'}
+              </Text>
             </View>
           </View>
         </View>
 
-        {/* Action Buttons: Settings & Sign Out */}
-        <View style={styles.actionButtonGroup}>
-          <TouchableOpacity style={styles.settingsButton} onPress={handleOpenSettings} activeOpacity={0.85}>
-            <Text style={styles.settingsButtonIcon}>⚙️</Text>
-            <Text style={styles.settingsButtonText}>GUILD SETTINGS & AUDIO</Text>
+        {/* Action Buttons */}
+        <View style={styles.menuList}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.8}
+            onPress={() => setSettingsModalVisible(true)}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuTitle}>Switch Character</Text>
+              <Text style={styles.menuSub}>{character.name}</Text>
+            </View>
+            <Text style={styles.menuArrow}>›</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut} activeOpacity={0.85}>
-            <Text style={styles.signOutButtonIcon}>🚪</Text>
-            <Text style={styles.signOutButtonText}>SIGN OUT</Text>
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.8}
+            onPress={() =>
+              Alert.alert(
+                'Streak Stats',
+                `${todayFormatted}\n` +
+                  `Daily Streak: ${streakData.currentStreak}d\n` +
+                  `Workout Streak: ${streakData.trainingStreak}d\n` +
+                  `Best Streak: ${streakData.longestStreak}d\n` +
+                  `Sessions: ${streakData.totalWorkouts}`
+              )
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuTitle}>Streak Stats</Text>
+              <Text style={styles.menuSub}>
+                {streakData.totalVisitedDays}d visited · {streakData.totalTrainedDays}d trained
+              </Text>
+            </View>
+            <Text style={styles.menuArrow}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.8}
+            onPress={() => setActivePolicy('privacy')}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuTitle}>Privacy Policy</Text>
+              <Text style={styles.menuSub}>On-device camera & data protection</Text>
+            </View>
+            <Text style={styles.menuArrow}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.8}
+            onPress={() => setActivePolicy('terms')}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuTitle}>Terms of Service</Text>
+              <Text style={styles.menuSub}>Eligibility & usage terms</Text>
+            </View>
+            <Text style={styles.menuArrow}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.8}
+            onPress={() => setActivePolicy('health')}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuTitle}>Health & Safety Disclaimer</Text>
+              <Text style={styles.menuSub}>Fitness guidance notice (not medical advice)</Text>
+            </View>
+            <Text style={styles.menuArrow}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.8}
+            onPress={() => setActivePolicy('dataSafety')}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuTitle}>Camera & Data Safety</Text>
+              <Text style={styles.menuSub}>How permissions & local storage work</Text>
+            </View>
+            <Text style={styles.menuArrow}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuItem, styles.signOutItem]}
+            activeOpacity={0.8}
+            onPress={handleDeleteAccount}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuTitle, styles.signOutText]}>Delete Account & Data</Text>
+              <Text style={styles.menuSub}>Permanently erase local & synced profile</Text>
+            </View>
+            <Text style={[styles.menuArrow, styles.signOutText]}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuItem, styles.signOutItem]}
+            activeOpacity={0.8}
+            onPress={handleSignOut}
+          >
+            <Text style={[styles.menuTitle, styles.signOutText]}>Sign Out</Text>
+            <Text style={[styles.menuArrow, styles.signOutText]}>›</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Workout Settings & Character Roster Vault Modal */}
+      <Modal
+        visible={settingsModalVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setSettingsModalVisible(false)}
+      >
+        <View
+          style={[
+            styles.modalContainer,
+            { paddingTop: Math.max(insets.top + 10, 20) },
+          ]}
+        >
+          <View style={styles.modalHeader}>
+            <View>
+              <Text style={styles.modalTitle}>Select Character</Text>
+            </View>
+            <View style={styles.modalHeaderRight}>
+              <TouchableOpacity
+                style={styles.closeBtn}
+                onPress={() => setSettingsModalVisible(false)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.closeBtnText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Filter Pills */}
+          <View style={styles.filterRow}>
+            {(['All', 'Male', 'Female'] as const).map((cat) => (
+              <TouchableOpacity
+                key={cat}
+                style={[styles.filterPill, filter === cat && styles.filterPillActive]}
+                onPress={() => setFilter(cat)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.filterText, filter === cat && styles.filterTextActive]}>
+                  {cat}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <ScrollView
+            contentContainerStyle={styles.modalScroll}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.rosterGrid}>
+              {filteredCharacters.map((char) => {
+                const isEquipped = characterId === char.id;
+
+                return (
+                  <TouchableOpacity
+                    key={char.id}
+                    style={[
+                      styles.charCard,
+                      isEquipped && styles.charCardEquipped,
+                    ]}
+                    onPress={() => handleSelectCharacter(char)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.charImageWrap}>
+                      <Image
+                        source={getCharacterImageSource(char)}
+                        style={styles.charImage}
+                        resizeMode="cover"
+                      />
+                      <View style={styles.charBadgeTop}>
+                        <Text style={styles.charBadgeTopText}>{char.anime.toUpperCase()}</Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.charBody}>
+                      <Text style={styles.charName} numberOfLines={1}>{char.name}</Text>
+                      <Text style={styles.charMeta}>{char.difficulty} • {char.archetype}</Text>
+
+                      {isEquipped && (
+                        <View style={styles.equippedPill}>
+                          <Text style={styles.equippedText}>ACTIVE</Text>
+                        </View>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
+
+      <LegalPolicyModal
+        visible={activePolicy !== null}
+        policyKey={activePolicy}
+        onClose={() => setActivePolicy(null)}
+      />
     </View>
   );
 };
 
-export default ProfileScreen;
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0E0D16' },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 48, paddingBottom: 40 },
-  topHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  screenHeading: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', letterSpacing: 1.2 },
-  settingsIconButton: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#1E1C2B',
-    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)',
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
   },
-  settingsIcon: { fontSize: 16 },
-  profileCard: {
-    backgroundColor: '#1E1C2B', borderRadius: 20, padding: 18,
-    marginBottom: 24, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)',
-    position: 'relative', overflow: 'hidden',
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 56 : 28,
+    paddingBottom: 96,
   },
-  profileCardGlow: {
-    position: 'absolute', top: 0, right: 0, width: 120, height: 120,
-    borderRadius: 60, backgroundColor: 'rgba(255, 107, 74, 0.08)',
+  profileHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 24,
   },
-  profileHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  avatarWrapper: { position: 'relative', marginRight: 14 },
-  avatarCircle: {
-    width: 60, height: 60, borderRadius: 30, backgroundColor: '#0E0D16',
-    borderWidth: 2, borderColor: '#FF6B4A', alignItems: 'center', justifyContent: 'center',
+  avatarImage: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 2,
+    borderColor: COLORS.accent,
+    marginRight: 16,
   },
-  avatarEmoji: { fontSize: 30 },
-  avatarRankBadge: {
-    position: 'absolute', bottom: -2, right: -2, width: 20, height: 20,
-    borderRadius: 10, backgroundColor: '#FF6B4A', alignItems: 'center', justifyContent: 'center',
+  profileMeta: {
+    flex: 1,
   },
-  avatarRankText: { color: '#0E0D16', fontSize: 11, fontWeight: '900' },
-  identityCol: { flex: 1 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
-  displayName: { color: '#FFFFFF', fontSize: 19, fontWeight: '900', letterSpacing: 0.3 },
-  verifiedBadge: {
-    width: 16, height: 16, borderRadius: 8, backgroundColor: '#4AFF8B',
-    alignItems: 'center', justifyContent: 'center',
+  name: {
+    color: COLORS.text,
+    fontSize: 22,
+    fontWeight: '900',
+    marginBottom: 2,
   },
-  verifiedIcon: { color: '#0E0D16', fontSize: 10, fontWeight: '900' },
-  userTitle: { color: '#FF6B4A', fontSize: 12, fontWeight: '700', marginBottom: 2 },
-  memberSinceText: { color: '#9B99A9', fontSize: 11 },
-  levelStrip: {
-    flexDirection: 'row', backgroundColor: '#0E0D16', borderRadius: 12,
-    paddingVertical: 10, paddingHorizontal: 12, justifyContent: 'space-between', alignItems: 'center',
+  subTitle: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    marginBottom: 6,
   },
-  levelStripItem: { alignItems: 'center', flex: 1 },
-  stripLabel: { color: '#9B99A9', fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
-  stripValHighlight: { color: '#FF6B4A', fontSize: 13, fontWeight: '900', marginTop: 2 },
-  stripVal: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', marginTop: 2 },
-  stripStatus: { color: '#4AFF8B', fontSize: 11, fontWeight: '800', marginTop: 2 },
-  stripDivider: { width: 1, height: 20, backgroundColor: 'rgba(255, 255, 255, 0.1)' },
-  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  sectionHeading: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
-  statsSubtitle: { color: '#9B99A9', fontSize: 10, fontWeight: '700' },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
-  statTile: {
-    width: '48%', backgroundColor: '#1E1C2B', borderRadius: 16,
-    padding: 14, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.06)',
+  badgeRow: {
+    flexDirection: 'row',
   },
-  statTileHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  statTileIcon: { fontSize: 18 },
-  statTileSubLabel: { color: '#9B99A9', fontSize: 9, fontWeight: '700' },
-  statTileValue: { fontSize: 18, fontWeight: '900', marginBottom: 2 },
-  statTileUnit: { fontSize: 11, fontWeight: '600', color: '#9B99A9' },
-  statTileLabel: { color: '#9B99A9', fontSize: 11, fontWeight: '600' },
-  resetBadge: {
-    backgroundColor: '#1E1C2B', paddingHorizontal: 8, paddingVertical: 2,
-    borderRadius: 6, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)',
+  badge: {
+    backgroundColor: '#261208',
+    borderWidth: 1,
+    borderColor: '#4D220F',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
-  resetText: { color: '#FFC24A', fontSize: 9, fontWeight: '800' },
-  leaderboardCard: {
-    backgroundColor: '#1E1C2B', borderRadius: 18, padding: 14,
-    marginBottom: 24, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.06)',
+  badgeText: {
+    color: COLORS.accent,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
-  leaderboardRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
-  rankMedalCircle: {
-    width: 28, height: 28, borderRadius: 14, borderWidth: 1.5,
-    alignItems: 'center', justifyContent: 'center', marginRight: 10,
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 16,
   },
-  rankMedalIcon: { fontSize: 13 },
-  leaderAvatar: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#0E0D16',
-    borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.1)',
-    alignItems: 'center', justifyContent: 'center', marginRight: 10,
+  dailyStatusCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 20,
   },
-  leaderAvatarEmoji: { fontSize: 17 },
-  leaderInfo: { flex: 1 },
-  leaderName: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  leaderMeta: { color: '#9B99A9', fontSize: 10, marginTop: 1 },
-  leaderScoreCol: { alignItems: 'flex-end' },
-  leaderXpText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
-  leaderStreak: { color: '#FF6B4A', fontSize: 10, fontWeight: '600', marginTop: 1 },
-  leaderboardGapRow: { flexDirection: 'row', justifyContent: 'center', gap: 4, paddingVertical: 6 },
-  gapDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: 'rgba(255, 255, 255, 0.2)' },
-  currentUserRow: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#2A2840',
-    borderRadius: 14, padding: 10, borderWidth: 1, borderColor: '#FF6B4A', marginTop: 4,
+  dailyStatusHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
   },
-  currentUserRankText: { color: '#FF6B4A', fontSize: 11, fontWeight: '900' },
-  currentUserTagRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  currentUserName: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
-  youBadge: { backgroundColor: '#FF6B4A', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4 },
-  youBadgeText: { color: '#0E0D16', fontSize: 9, fontWeight: '900' },
-  actionButtonGroup: { gap: 10 },
-  settingsButton: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#1E1C2B', borderRadius: 14, paddingVertical: 15,
-    borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)',
+  dailyStatusTitle: {
+    color: COLORS.textSecondary,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
   },
-  settingsButtonIcon: { fontSize: 14, marginRight: 8 },
-  settingsButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', letterSpacing: 0.8 },
-  signOutButton: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#2A141A', borderRadius: 14, paddingVertical: 15,
-    borderWidth: 1, borderColor: '#FF4A6B',
+  dailyStatusDate: {
+    color: COLORS.text,
+    fontSize: 11,
+    fontWeight: '700',
   },
-  signOutButtonIcon: { fontSize: 14, marginRight: 8 },
-  signOutButtonText: { color: '#FF4A6B', fontSize: 12, fontWeight: '800', letterSpacing: 0.8 },
+  dailyStatusRow: {
+    flexDirection: 'row',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  dailyStatusPillDone: {
+    backgroundColor: '#162215',
+    borderWidth: 1,
+    borderColor: '#243C22',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  dailyStatusPillDoneText: {
+    color: '#34C759',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  dailyStatusPillPending: {
+    backgroundColor: '#261208',
+    borderWidth: 1,
+    borderColor: '#4D220F',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  dailyStatusPillPendingText: {
+    color: COLORS.accent,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  statBox: {
+    flex: 1,
+    minWidth: '45%',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+  },
+  statNum: {
+    color: COLORS.accent,
+    fontSize: 22,
+    fontWeight: '900',
+    marginBottom: 4,
+  },
+  statLabel: {
+    color: COLORS.textSecondary,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  menuList: {
+    gap: 10,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  menuIcon: {
+    fontSize: 18,
+    marginRight: 14,
+  },
+  menuTitle: {
+    flex: 1,
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  menuSub: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  menuArrow: {
+    color: COLORS.textSecondary,
+    fontSize: 20,
+    fontWeight: '300',
+  },
+  signOutItem: {
+    borderColor: '#3A141A',
+    backgroundColor: '#160E12',
+  },
+  signOutText: {
+    color: '#FF453A',
+  },
+
+  // Modal & Roster Vault inside Workout Settings
+  modalContainer: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    paddingTop: Platform.OS === 'ios' ? 24 : 20,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  modalTitle: {
+    color: COLORS.text,
+    fontSize: 20,
+    fontWeight: '900',
+  },
+  modalSubtitle: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  modalHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  xpBadge: {
+    backgroundColor: '#261208',
+    borderWidth: 1,
+    borderColor: '#4D220F',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  xpBadgeText: {
+    color: COLORS.accent,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeBtnText: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  filterPill: {
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  filterPillActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  filterText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  filterTextActive: {
+    color: '#000000',
+    fontWeight: '800',
+  },
+  modalScroll: {
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+  },
+  rosterGrid: {
+    gap: 14,
+  },
+  charCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    height: 112,
+  },
+  charCardEquipped: {
+    borderColor: COLORS.accent,
+    borderWidth: 1.5,
+  },
+  charImageWrap: {
+    width: 96,
+    height: '100%',
+    position: 'relative',
+    backgroundColor: '#0E0E12',
+  },
+  charImage: {
+    width: '100%',
+    height: '100%',
+  },
+  charBadgeTop: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  charBadgeTopText: {
+    color: COLORS.accent,
+    fontSize: 8,
+    fontWeight: '800',
+  },
+  charBody: {
+    flex: 1,
+    padding: 12,
+    justifyContent: 'center',
+  },
+  charName: {
+    color: COLORS.text,
+    fontSize: 16,
+    fontWeight: '900',
+    marginBottom: 2,
+  },
+  charMeta: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    marginBottom: 10,
+  },
+  equippedPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#162215',
+    borderWidth: 1,
+    borderColor: '#243C22',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  equippedText: {
+    color: '#34C759',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
 });
+
+export default ProfileScreen;

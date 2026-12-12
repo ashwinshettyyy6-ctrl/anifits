@@ -1,47 +1,53 @@
 /**
  * AniFit Design System & Theme Constants
+ * Athletic Electric Orange & Black Aesthetic (Matching Strava / Nike Fitness UI)
  */
 
 export const colors = {
-  background: '#0E0D16',
-  surface: '#1E1C2B',
-  surfaceLight: '#2A2840',
-  accent: '#FF6B4A',
-  accentDark: '#E55A3A',
+  background: '#0A0A0C',
+  surface: '#141418',
+  surfaceLight: '#1E1E24',
+  surfaceHighlight: '#2A2A34',
+  accent: '#FF5E1E', // Athletic Electric Orange
+  accentLight: '#FF7B42',
+  accentDark: '#E54907',
+  accentOrange: '#FF5E1E',
   text: '#FFFFFF',
-  textSecondary: '#9B99A9',
-  textMuted: '#6B6980',
-  success: '#4AFF8B',
-  warning: '#FFC24A',
-  error: '#FF4A6B',
-  border: '#2E2C3F',
+  textSecondary: '#8E8E93',
+  textMuted: '#585860',
+  success: '#34C759',
+  warning: '#FF5E1E',
+  error: '#FF3B30',
+  border: '#222228',
+  borderLight: '#30303A',
 } as const;
 
 export const characterColors = {
-  purple: '#B98CFF',
-  blue: '#6FB4FF',
-  gold: '#FFC24A',
-  crimson: '#FF4A6B',
-  emerald: '#4AFF8B',
-  orange: '#FF8C4A',
-  pink: '#FF6BA8',
-  teal: '#4AFFD4',
+  orange: '#FF5E1E',
+  amber: '#FF5E1E',
+  purple: '#AF52DE',
+  blue: '#0A84FF',
+  gold: '#FFD60A',
+  crimson: '#FF453A',
+  emerald: '#30D158',
+  pink: '#FF375F',
+  teal: '#64D2FF',
 } as const;
 
 export const spacing = {
   xs: 4,
   sm: 8,
   md: 16,
-  lg: 24,
-  xl: 32,
-  xxl: 48,
+  lg: 20,
+  xl: 28,
+  xxl: 40,
 } as const;
 
 export const borderRadius = {
   sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
+  md: 14,
+  lg: 20,
+  xl: 28,
   pill: 9999,
 } as const;
 
@@ -52,11 +58,10 @@ export const fontSize = {
   lg: 17,
   xl: 20,
   xxl: 24,
-  xxxl: 32,
-  display: 40,
+  xxxl: 30,
+  display: 36,
 } as const;
 
-// Alias fontSizes to fontSize for developer convenience
 export const fontSizes = fontSize;
 
 export const theme = {

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,16 +6,57 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
-  Alert,
+  Image,
+  Dimensions,
+  Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  colors,
-  MOCK_CHARACTERS,
-  MOCK_WORKOUTS,
-  MOCK_QUICK_STATS,
-  Workout,
-} from '../../constants';
+  ALL_CHARACTERS,
+  getCharacterById,
+  getCharacterImageSource,
+} from '../../constants/characters';
+import {
+  getExerciseRestInfo,
+  getSplitDay,
+  getSplitDayExercises,
+  getTodaySplitIndex,
+  getTrainingPlan,
+  getUnifiedExercises,
+  PlanExercise,
+  TrainingTrack,
+} from '../../constants/trainingPlans';
 import { useAuth } from '../../contexts/AuthContext';
+import { useOnboarding } from '../../contexts/OnboardingContext';
+import {
+  buildCurrentWeekStrip,
+  formatReadableDate,
+  parseLocalDateKey,
+} from '../../services/streakService';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const COLORS = {
+  bg: '#0A0A0C',
+  surface: '#141418',
+  surfaceLight: '#1E1E24',
+  accent: '#FF5E1E',
+  accentDark: '#E6A500',
+  accentOrange: '#FF5E1E',
+  text: '#FFFFFF',
+  textSecondary: '#8E8E93',
+  textMuted: '#585860',
+  border: '#222228',
+};
+
+const CATEGORIES = [
+  'Today',
+  'Chest & Shoulders',
+  'Legs & Glutes',
+  'Back & Arms',
+  'Core',
+  'Cardio',
+];
 
 interface HomeScreenProps {
   navigation?: {
@@ -24,365 +65,628 @@ interface HomeScreenProps {
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
-  const { profile } = useAuth();
-  const activeCharacter = useMemo(() => MOCK_CHARACTERS[0], []);
+  const insets = useSafeAreaInsets();
+  const { profile, streakData, todayKey } = useAuth();
+  const onboarding = useOnboarding?.();
+  const characterId = profile?.selected_character_id || onboarding?.data?.selected_character_id || 'toji-zenin';
+  const character = getCharacterById(characterId) || ALL_CHARACTERS[0];
+  const plan = useMemo(() => getTrainingPlan(character.id), [character.id]);
 
-  // Compute time-of-day greeting & formatted date
-  const { greetingText, formattedDate } = useMemo(() => {
-    const now = new Date();
-    const hour = now.getHours();
-    let greeting = 'Good evening';
-    if (hour >= 5 && hour < 12) greeting = 'Good morning';
-    else if (hour >= 12 && hour < 17) greeting = 'Good afternoon';
+  const todayDateObj = useMemo(() => parseLocalDateKey(todayKey), [todayKey]);
+  const readableToday = useMemo(() => formatReadableDate(todayDateObj), [todayDateObj]);
+  const weekDays = useMemo(
+    () => buildCurrentWeekStrip(streakData.days, todayDateObj),
+    [streakData.days, todayDateObj]
+  );
 
-    const opts: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'short', day: 'numeric' };
-    return { greetingText: greeting, formattedDate: now.toLocaleDateString('en-US', opts) };
-  }, []);
+  const [selectedCategory, setSelectedCategory] = useState('Today');
+  const [track, setTrack] = useState<TrainingTrack>('home');
+  const todaySplitIdx = useMemo(() => getTodaySplitIndex(), [todayKey]);
+  const [selectedDayIdx, setSelectedDayIdx] = useState<number>(todaySplitIdx);
 
-  const userName = profile?.display_name || 'Hunter_Kage';
-  const xpRatio = activeCharacter.currentXp / activeCharacter.nextLevelXp;
-  const remainingXp = activeCharacter.nextLevelXp - activeCharacter.currentXp;
+  useEffect(() => {
+    setSelectedDayIdx(todaySplitIdx);
+  }, [todaySplitIdx]);
 
-  const handleWorkoutPress = (workout: Workout) => {
+  const activeDay = useMemo(
+    () => getSplitDay(plan, selectedDayIdx),
+    [plan, selectedDayIdx]
+  );
+
+  const dayWorkouts = useMemo(
+    () => getSplitDayExercises(plan, selectedDayIdx, track),
+    [plan, selectedDayIdx, track]
+  );
+
+  const allWorkouts = useMemo(
+    () => getUnifiedExercises(plan, track),
+    [plan, track]
+  );
+
+  const filteredWorkouts = useMemo(() => {
+    if (selectedCategory === 'Today') return dayWorkouts;
+    return allWorkouts.filter((w) => w.category === selectedCategory);
+  }, [dayWorkouts, allWorkouts, selectedCategory]);
+
+  const userName = profile?.display_name || character.name.split(' ')[0];
+
+  const handleStartWorkout = (exItem?: PlanExercise) => {
+    const chosen = exItem || dayWorkouts[0] || allWorkouts[0];
+    const rest = chosen ? getExerciseRestInfo(chosen) : { seconds: 90 };
     if (navigation?.navigate) {
-      navigation.navigate('Train', { workoutId: workout.id });
-    } else {
-      Alert.alert(
-        workout.name,
-        `Ready to commence ${workout.difficulty} regimen?\n• ${workout.exerciseCount} exercises\n• ${workout.repCount} reps total\n• Reward: +${workout.xpReward} XP`,
-        [
-          { text: 'Later', style: 'cancel' },
-          { text: 'Start Now', style: 'default' },
-        ]
-      );
+      navigation.navigate('Camera', {
+        exerciseName: chosen?.name || 'Push-up',
+        targetReps: chosen?.reps || 12,
+        totalSets: chosen?.sets || 3,
+        restDurationSeconds: rest.seconds,
+      });
     }
   };
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Top Header: Greeting & Date */}
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.dateLabel}>{formattedDate.toUpperCase()}</Text>
-            <Text style={styles.greetingTitle}>
-              {greetingText}, <Text style={styles.greetingName}>{userName}</Text>
-            </Text>
-          </View>
-          <View style={styles.rankPill}>
-            <Text style={styles.rankPillIcon}>⚡</Text>
-            <Text style={styles.rankPillText}>S-RANK</Text>
-          </View>
-        </View>
-
-        {/* Character XP Card */}
-        <View style={styles.xpCardWrapper}>
-          <View style={styles.xpCardBorder}>
-            <View style={styles.xpCardInner}>
-              <View style={styles.cardTopRow}>
-                <View style={[styles.characterAvatar, { borderColor: activeCharacter.accentColor }]}>
-                  <Text style={styles.characterEmoji}>{activeCharacter.emoji}</Text>
-                </View>
-                <View style={styles.characterMeta}>
-                  <Text style={styles.characterName} numberOfLines={1}>{activeCharacter.name}</Text>
-                  <View style={styles.archetypeBadge}>
-                    <Text style={[styles.archetypeText, { color: activeCharacter.accentColor }]}>
-                      {activeCharacter.archetype.toUpperCase()}
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.levelBadge}>
-                  <Text style={styles.levelBadgePrefix}>LVL</Text>
-                  <Text style={styles.levelBadgeNumber}>{activeCharacter.level}</Text>
-                </View>
-              </View>
-
-              {/* Streak Banner */}
-              <View style={styles.streakRow}>
-                <View style={styles.streakLeft}>
-                  <Text style={styles.flameIcon}>🔥</Text>
-                  <Text style={styles.streakValue}>
-                    14 <Text style={styles.streakUnit}>DAY STREAK</Text>
-                  </Text>
-                </View>
-                <View style={styles.streakStatus}>
-                  <Text style={styles.streakStatusText}>BURNING ON</Text>
-                </View>
-              </View>
-
-              {/* XP Progress Bar Section */}
-              <View style={styles.xpProgressSection}>
-                <View style={styles.xpLabelsRow}>
-                  <Text style={styles.xpTrackLabel}>EXP LEVEL PROGRESS</Text>
-                  <Text style={styles.xpValues}>
-                    <Text style={styles.xpCurrent}>{activeCharacter.currentXp.toLocaleString()}</Text>
-                    <Text style={styles.xpDivider}> / </Text>
-                    <Text style={styles.xpTotal}>{activeCharacter.nextLevelXp.toLocaleString()} XP</Text>
-                  </Text>
-                </View>
-                <View style={styles.progressTrack}>
-                  <View style={[styles.progressFill, { width: `${Math.round(xpRatio * 100)}%` }]} />
-                </View>
-                <View style={styles.xpFooterRow}>
-                  <Text style={styles.xpRemainingText}>
-                    {remainingXp.toLocaleString()} XP to Level {activeCharacter.level + 1}
-                  </Text>
-                  <Text style={styles.xpPercentText}>{Math.round(xpRatio * 100)}%</Text>
-                </View>
-              </View>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: Math.max(insets.top + 12, 28) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top Header: Avatar + Live Date + Greeting */}
+        <View style={styles.topHeader}>
+          <TouchableOpacity
+            style={styles.headerProfile}
+            activeOpacity={0.8}
+            onPress={() => navigation?.navigate?.('Profile')}
+          >
+            <Image
+              source={getCharacterImageSource(character)}
+              style={styles.avatarImage}
+              resizeMode="cover"
+            />
+            <View style={styles.nameContainer}>
+              <Text style={styles.greetingGreeting}>{readableToday}</Text>
+              <Text style={styles.greetingName}>Hey, {userName}</Text>
+            </View>
+          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <View style={styles.streakChip}>
+              <Text style={styles.streakChipText}>{streakData.currentStreak}d Streak</Text>
             </View>
           </View>
         </View>
 
-        {/* Quick Stats Row */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>TODAY'S ACTIVITY</Text>
-          <Text style={styles.sectionSubBadge}>REAL-TIME</Text>
-        </View>
-
-        <View style={styles.statsGrid}>
-          {MOCK_QUICK_STATS.map((stat) => (
-            <View key={stat.id} style={styles.statCard}>
-              <View style={styles.statCardTop}>
-                <Text style={styles.statIcon}>{stat.icon}</Text>
-                {stat.unit ? <Text style={styles.statUnit}>{stat.unit}</Text> : null}
-              </View>
-              <Text style={[styles.statValue, { color: stat.accentColor }]} numberOfLines={1}>
-                {stat.value}
-              </Text>
-              <Text style={styles.statLabel}>{stat.label}</Text>
+        {/* Hero Banner Card: Physique Goal + Live Streak */}
+        <TouchableOpacity
+          style={styles.heroCard}
+          activeOpacity={0.92}
+          onPress={() => handleStartWorkout()}
+        >
+          <View style={styles.heroContent}>
+            <View style={styles.heroBadge}>
+              <Text style={styles.heroBadgeText}>{character.anime.toUpperCase()}</Text>
             </View>
-          ))}
-        </View>
-
-        {/* Daily Awakening Quest Banner */}
-        <View style={styles.questBanner}>
-          <View style={styles.questIconBox}>
-            <Text style={styles.questEmoji}>⚔️</Text>
-          </View>
-          <View style={styles.questContent}>
-            <Text style={styles.questTitle}>DAILY AWAKENING QUEST</Text>
-            <Text style={styles.questDescription}>
-              Complete 150 reps today to unlock +350 XP bonus surge.
+            <Text style={styles.heroXpText} numberOfLines={1}>
+              {character.name}
             </Text>
+            <Text style={styles.heroSubtext} numberOfLines={1}>
+              {streakData.currentStreak}d Streak · {streakData.trainedToday ? 'Done Today' : 'Train Today'}
+            </Text>
+            <View style={styles.heroBtnRow}>
+              <TouchableOpacity
+                style={styles.joinButton}
+                activeOpacity={0.88}
+                onPress={() => handleStartWorkout()}
+              >
+                <Text style={styles.joinButtonText}>Train</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
+          <Image
+            source={getCharacterImageSource(character)}
+            style={styles.heroCharacterImage}
+            resizeMode="cover"
+          />
+        </TouchableOpacity>
 
-        {/* Today's Training Section */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>TODAY'S TRAINING</Text>
-          <View style={styles.counterBadge}>
-            <Text style={styles.counterBadgeText}>{MOCK_WORKOUTS.length} PROTOCOLS</Text>
-          </View>
-        </View>
-
-        {/* Workout Cards List */}
-        <View style={styles.workoutList}>
-          {MOCK_WORKOUTS.map((workout) => {
-            const isCompleted = workout.progress >= 1;
-            const progressPercent = Math.round(workout.progress * 100);
-
+        {/* Horizontal Category Filter Pills */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoriesScroll}
+        >
+          {CATEGORIES.map((cat) => {
+            const isSelected = selectedCategory === cat;
             return (
               <TouchableOpacity
-                key={workout.id}
-                style={[styles.workoutCard, { borderLeftColor: workout.characterAccent }]}
-                activeOpacity={0.85}
-                onPress={() => handleWorkoutPress(workout)}
+                key={cat}
+                style={[styles.categoryPill, isSelected && styles.categoryPillActive]}
+                onPress={() => setSelectedCategory(cat)}
+                activeOpacity={0.75}
               >
-                <View style={styles.workoutTopRow}>
-                  <View style={styles.tagGroup}>
-                    <View style={styles.categoryBadge}>
-                      <Text style={styles.categoryText}>{workout.category.toUpperCase()}</Text>
-                    </View>
-                    <View style={[styles.difficultyBadge, { backgroundColor: `${workout.characterAccent}20` }]}>
-                      <Text style={[styles.difficultyText, { color: workout.characterAccent }]}>
-                        {workout.difficulty}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.workoutEmojiCircle}>
-                    <Text style={styles.workoutEmoji}>{workout.thumbnailEmoji}</Text>
-                  </View>
-                </View>
-
-                <Text style={styles.workoutTitle} numberOfLines={1}>{workout.name}</Text>
-
-                <View style={styles.specsRow}>
-                  <View style={styles.specItem}>
-                    <Text style={styles.specIcon}>🎯</Text>
-                    <Text style={styles.specValue}>{workout.exerciseCount} <Text style={styles.specSub}>exercises</Text></Text>
-                  </View>
-                  <View style={styles.specDivider} />
-                  <View style={styles.specItem}>
-                    <Text style={styles.specIcon}>⏱️</Text>
-                    <Text style={styles.specValue}>{workout.time}</Text>
-                  </View>
-                  <View style={styles.specDivider} />
-                  <View style={styles.specItem}>
-                    <Text style={styles.specIcon}>⚡</Text>
-                    <Text style={styles.specValue}>{workout.repCount} <Text style={styles.specSub}>reps</Text></Text>
-                  </View>
-                </View>
-
-                <View style={styles.cardProgressContainer}>
-                  <View style={styles.cardProgressHeader}>
-                    <Text style={styles.cardProgressLabel}>PROGRESS</Text>
-                    <Text style={[styles.cardProgressPercent, { color: isCompleted ? colors.success : colors.text }]}>
-                      {progressPercent}%
-                    </Text>
-                  </View>
-                  <View style={styles.cardTrack}>
-                    <View
-                      style={[
-                        styles.cardFill,
-                        {
-                          width: `${progressPercent}%`,
-                          backgroundColor: isCompleted ? colors.success : workout.characterAccent,
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
+                <Text style={[styles.categoryText, isSelected && styles.categoryTextActive]}>
+                  {cat}
+                </Text>
               </TouchableOpacity>
             );
           })}
+        </ScrollView>
+
+        {/* Live 7-Day Calendar Strip (Auto-selects today; tap a day to preview its split) */}
+        <View style={styles.dateStrip}>
+          {weekDays.map((d) => {
+            const calSplitIdx = (parseLocalDateKey(d.dateKey).getDay() + 6) % 7;
+            const isSelectedDay = selectedCategory === 'Today' && calSplitIdx === selectedDayIdx;
+            const dotColor = d.trained
+              ? d.isToday
+                ? '#000000'
+                : '#FF5E1E'
+              : d.visited
+              ? d.isToday
+                ? '#111111'
+                : '#34C759'
+              : 'transparent';
+
+            return (
+              <TouchableOpacity
+                key={d.dateKey}
+                activeOpacity={0.8}
+                onPress={() => {
+                  setSelectedDayIdx(calSplitIdx);
+                  setSelectedCategory('Today');
+                }}
+                style={[
+                  styles.dateCard,
+                  d.isToday && styles.dateCardActive,
+                  !d.isToday && isSelectedDay && styles.dateCardSelectedOther,
+                ]}
+              >
+                <Text style={[styles.dateDayText, d.isToday && styles.dateDayTextActive]}>
+                  {d.day}
+                </Text>
+                <Text style={[styles.dateNumText, d.isToday && styles.dateNumTextActive]}>
+                  {d.date}
+                </Text>
+                <View style={[styles.dateStatusDot, { backgroundColor: dotColor }]} />
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Section Header: Character Daily Muscle Split */}
+        <View style={styles.sectionHeader}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={styles.sectionTitle}>
+              {character.name.split(' ')[0]} ·{' '}
+              {selectedCategory === 'Today' ? activeDay.splitTitle : selectedCategory}
+            </Text>
+            <Text style={styles.sectionSubtitle}>
+              {selectedCategory === 'Today'
+                ? `${selectedDayIdx === todaySplitIdx ? 'Today' : activeDay.dayName} · ${activeDay.muscleFocus}`
+                : `${character.name}'s ${selectedCategory} exercises`}
+            </Text>
+          </View>
+          <TouchableOpacity onPress={() => navigation?.navigate?.('Train')}>
+            <Text style={styles.seeAllText}>Open 3D Plan</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Home / Gym Switch */}
+        <View style={styles.trackRow}>
+          {(['home', 'gym'] as TrainingTrack[]).map((t) => (
+            <TouchableOpacity
+              key={t}
+              style={[styles.trackPill, track === t && styles.trackPillActive]}
+              onPress={() => setTrack(t)}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.trackPillText, track === t && styles.trackPillTextActive]}>
+                {t === 'home' ? 'Home' : 'Gym'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Character-Specific Unified Workout Exercises */}
+        <View style={styles.workoutList}>
+          {filteredWorkouts.length === 0 ? (
+            <View style={styles.emptyFilterCard}>
+              <Text style={styles.emptyFilterText}>No {selectedCategory} moves in this plan</Text>
+            </View>
+          ) : (
+            filteredWorkouts.map((workout, idx) => {
+              const rest = getExerciseRestInfo(workout);
+              return (
+                <TouchableOpacity
+                  key={`${workout.name}-${idx}`}
+                  style={styles.workoutCard}
+                  activeOpacity={0.8}
+                  onPress={() => handleStartWorkout(workout)}
+                >
+                  <View style={styles.workoutThumbnail}>
+                    <Text style={styles.workoutThumbIcon}>
+                      {String(idx + 1).padStart(2, '0')}
+                    </Text>
+                  </View>
+                  <View style={styles.workoutInfo}>
+                    <Text style={styles.workoutTitle}>{workout.name}</Text>
+                    <Text style={styles.workoutMeta}>
+                      {workout.prescription} · {rest.label}
+                    </Text>
+                  </View>
+                  <View style={styles.startPill}>
+                    <Text style={styles.startPillText}>Go</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          )}
         </View>
       </ScrollView>
     </View>
   );
 };
 
-export default HomeScreen;
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0E0D16' },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 48, paddingBottom: 40 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  dateLabel: { color: '#9B99A9', fontSize: 11, fontWeight: '700', letterSpacing: 1.2, marginBottom: 4 },
-  greetingTitle: { color: '#FFFFFF', fontSize: 24, fontWeight: '900', letterSpacing: 0.3 },
-  greetingName: { color: '#FF6B4A' },
-  rankPill: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E1C2B',
-    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20,
-    borderWidth: 1, borderColor: 'rgba(255, 107, 74, 0.4)',
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
   },
-  rankPillIcon: { fontSize: 12, marginRight: 4 },
-  rankPillText: { color: '#FF6B4A', fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
-  xpCardWrapper: { marginBottom: 24 },
-  xpCardBorder: {
-    borderRadius: 20, borderWidth: 1.5, borderColor: '#FF6B4A',
-    backgroundColor: '#1E1C2B', shadowColor: '#FF6B4A',
-    shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.25,
-    shadowRadius: 12, elevation: 6,
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 56 : 28,
+    paddingBottom: 96,
   },
-  xpCardInner: { padding: 18, backgroundColor: '#1E1C2B', borderRadius: 18 },
-  cardTopRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-  characterAvatar: {
-    width: 52, height: 52, borderRadius: 26, backgroundColor: '#0E0D16',
-    borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginRight: 14,
+  topHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
   },
-  characterEmoji: { fontSize: 26 },
-  characterMeta: { flex: 1 },
-  characterName: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: 0.4, marginBottom: 4 },
-  archetypeBadge: { alignSelf: 'flex-start', backgroundColor: '#2A2840', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  archetypeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
-  levelBadge: {
-    backgroundColor: '#FF6B4A', paddingHorizontal: 12, paddingVertical: 6,
-    borderRadius: 12, alignItems: 'center', justifyContent: 'center', minWidth: 54,
+  headerProfile: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  levelBadgePrefix: { color: '#0E0D16', fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  levelBadgeNumber: { color: '#0E0D16', fontSize: 17, fontWeight: '900' },
-  streakRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: '#0E0D16', paddingHorizontal: 12, paddingVertical: 8,
-    borderRadius: 10, marginBottom: 14, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.05)',
+  avatarImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: COLORS.accent,
+    marginRight: 12,
   },
-  streakLeft: { flexDirection: 'row', alignItems: 'center' },
-  flameIcon: { fontSize: 16, marginRight: 6 },
-  streakValue: { color: '#FF6B4A', fontSize: 13, fontWeight: '800' },
-  streakUnit: { color: '#FFFFFF', fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
-  streakStatus: { backgroundColor: 'rgba(255, 107, 74, 0.15)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  streakStatusText: { color: '#FF6B4A', fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
-  xpProgressSection: { marginTop: 2 },
-  xpLabelsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  xpTrackLabel: { color: '#9B99A9', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
-  xpValues: { fontSize: 12 },
-  xpCurrent: { color: '#FF6B4A', fontWeight: '800' },
-  xpDivider: { color: 'rgba(255, 255, 255, 0.3)' },
-  xpTotal: { color: '#9B99A9', fontWeight: '600' },
-  progressTrack: {
-    height: 8, backgroundColor: '#0E0D16', borderRadius: 4, overflow: 'hidden',
-    borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.06)',
+  nameContainer: {},
+  greetingGreeting: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
   },
-  progressFill: { height: '100%', borderRadius: 4, backgroundColor: '#FF6B4A' },
-  xpFooterRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
-  xpRemainingText: { color: 'rgba(255, 255, 255, 0.45)', fontSize: 11, fontWeight: '500' },
-  xpPercentText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
-  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  sectionTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', letterSpacing: 1.2 },
-  sectionSubBadge: { color: '#4AFF8B', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
-  statsGrid: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20, gap: 8 },
-  statCard: {
-    flex: 1, backgroundColor: '#1E1C2B', borderRadius: 14, padding: 12,
-    borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.05)',
+  greetingName: {
+    color: COLORS.text,
+    fontSize: 18,
+    fontWeight: '800',
   },
-  statCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  statIcon: { fontSize: 16 },
-  statUnit: { color: '#9B99A9', fontSize: 10, fontWeight: '600' },
-  statValue: { fontSize: 17, fontWeight: '900', marginBottom: 2 },
-  statLabel: { color: '#9B99A9', fontSize: 11, fontWeight: '600' },
-  questBanner: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#2A2840',
-    borderRadius: 14, padding: 14, marginBottom: 24, borderWidth: 1, borderColor: 'rgba(255, 107, 74, 0.3)',
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  questIconBox: {
-    width: 40, height: 40, borderRadius: 10, backgroundColor: '#1E1C2B',
-    alignItems: 'center', justifyContent: 'center', marginRight: 12,
+  streakChip: {
+    backgroundColor: '#261208',
+    borderWidth: 1,
+    borderColor: '#4D220F',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
   },
-  questEmoji: { fontSize: 20 },
-  questContent: { flex: 1 },
-  questTitle: { color: '#FF6B4A', fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 2 },
-  questDescription: { color: '#FFFFFF', fontSize: 12, lineHeight: 16, fontWeight: '500' },
-  counterBadge: {
-    backgroundColor: '#1E1C2B', paddingHorizontal: 8, paddingVertical: 3,
-    borderRadius: 6, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.1)',
+  streakChipText: {
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: '900',
   },
-  counterBadgeText: { color: '#9B99A9', fontSize: 10, fontWeight: '700', letterSpacing: 0.6 },
-  workoutList: { gap: 12 },
+  heroCard: {
+    backgroundColor: '#FF5E1E',
+    borderRadius: 24,
+    height: 165,
+    flexDirection: 'row',
+    overflow: 'hidden',
+    marginBottom: 20,
+    position: 'relative',
+    shadowColor: '#FF5E1E',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  heroContent: {
+    flex: 1,
+    padding: 18,
+    paddingRight: 118,
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  heroBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    marginBottom: 4,
+  },
+  heroBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  heroXpText: {
+    color: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+    marginBottom: 2,
+  },
+  heroSubtext: {
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 10,
+  },
+  heroBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  joinButton: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  joinButtonText: {
+    color: '#000000',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  switchHeroButton: {
+    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  switchHeroText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  heroCharacterImage: {
+    width: 130,
+    height: '100%',
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    opacity: 0.9,
+  },
+  categoriesScroll: {
+    gap: 8,
+    marginBottom: 18,
+  },
+  categoryPill: {
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  categoryPillActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  categoryText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  categoryTextActive: {
+    color: '#000000',
+    fontWeight: '800',
+  },
+  dateStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+  dateCard: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginHorizontal: 3,
+  },
+  dateCardActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  dateCardSelectedOther: {
+    borderColor: COLORS.accent,
+    backgroundColor: '#261208',
+  },
+  dateDayText: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  dateDayTextActive: {
+    color: '#000000',
+    fontWeight: '800',
+  },
+  dateNumText: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  dateNumTextActive: {
+    color: '#000000',
+  },
+  dateStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginTop: 5,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  sectionTitle: {
+    color: COLORS.text,
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  sectionSubtitle: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  seeAllText: {
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  splitDaysRow: {
+    gap: 8,
+    marginBottom: 14,
+  },
+  splitDayChip: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minWidth: 96,
+  },
+  splitDayChipActive: {
+    backgroundColor: '#261208',
+    borderColor: COLORS.accent,
+  },
+  splitDayShort: {
+    color: COLORS.textSecondary,
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  splitDayShortActive: {
+    color: COLORS.accent,
+  },
+  splitDayFocus: {
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  splitDayFocusActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  trackRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 14,
+  },
+  trackPill: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingVertical: 9,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  trackPillActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  trackPillText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  trackPillTextActive: {
+    color: '#000000',
+    fontWeight: '800',
+  },
+  emptyFilterCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+  },
+  emptyFilterText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+  },
+  workoutList: {
+    gap: 10,
+  },
   workoutCard: {
-    backgroundColor: '#1E1C2B', borderRadius: 16, borderLeftWidth: 5,
-    padding: 16, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 18,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  workoutTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  tagGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  categoryBadge: {
-    backgroundColor: '#0E0D16', paddingHorizontal: 8, paddingVertical: 3,
-    borderRadius: 6, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.1)',
+  workoutThumbnail: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: COLORS.surfaceLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
   },
-  categoryText: { color: 'rgba(255, 255, 255, 0.7)', fontSize: 10, fontWeight: '700', letterSpacing: 0.6 },
-  difficultyBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  difficultyText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  workoutEmojiCircle: {
-    width: 32, height: 32, borderRadius: 16, backgroundColor: '#0E0D16',
-    alignItems: 'center', justifyContent: 'center',
+  workoutThumbIcon: {
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: '900',
   },
-  workoutEmoji: { fontSize: 16 },
-  workoutTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '800', letterSpacing: 0.3, marginBottom: 12 },
-  specsRow: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#0E0D16',
-    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginBottom: 14,
+  workoutInfo: {
+    flex: 1,
   },
-  specItem: { flexDirection: 'row', alignItems: 'center' },
-  specIcon: { fontSize: 12, marginRight: 4 },
-  specValue: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  specSub: { color: '#9B99A9', fontSize: 11, fontWeight: '500' },
-  specDivider: { width: 1, height: 12, backgroundColor: 'rgba(255, 255, 255, 0.12)', marginHorizontal: 10 },
-  cardProgressContainer: { marginTop: 2 },
-  cardProgressHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  cardProgressLabel: { color: '#9B99A9', fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
-  cardProgressPercent: { fontSize: 11, fontWeight: '800' },
-  cardTrack: { height: 6, backgroundColor: '#0E0D16', borderRadius: 3, overflow: 'hidden' },
-  cardFill: { height: '100%', borderRadius: 3 },
+  workoutTitle: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 3,
+  },
+  workoutMeta: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+  },
+  startPill: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.surfaceLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  startPillText: {
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: '800',
+  },
 });
+
+export default HomeScreen;

@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React from 'react';
-import { StyleSheet, Text, View, ActivityIndicator } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DarkTheme } from '@react-navigation/native';
@@ -19,11 +19,11 @@ const anifitNavTheme = {
   dark: true,
   colors: {
     ...DarkTheme.colors,
-    background: '#0E0D16',
-    card: '#161426',
+    background: '#0A0A0C',
+    card: '#141418',
     text: '#FFFFFF',
-    border: 'rgba(255, 255, 255, 0.08)',
-    primary: '#FF4655',
+    border: '#222228',
+    primary: '#FF5E1E',
   },
 };
 
@@ -39,59 +39,27 @@ export default function App() {
     'SpaceGrotesk-Bold': SpaceGrotesk_700Bold,
   });
 
-  // Splash screen while loading fonts
-  if (!fontsLoaded && !fontError) {
-    return (
-      <View style={styles.splashContainer}>
-        <StatusBar style="light" />
-        <View style={styles.splashContent}>
-          <Text style={styles.splashTitle}>ANIFIT</Text>
-          <Text style={styles.splashSubtitle}>LEVEL UP YOUR PHYSIQUE</Text>
-          <ActivityIndicator size="small" color="#FF4655" style={styles.loader} />
-        </View>
-      </View>
-    );
-  }
+  const ready = fontsLoaded || !!fontError;
 
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <NavigationContainer theme={anifitNavTheme}>
+        <View style={styles.root}>
           <StatusBar style="light" />
-          <RootNavigator />
-        </NavigationContainer>
+          {ready && (
+            <NavigationContainer theme={anifitNavTheme}>
+              <RootNavigator />
+            </NavigationContainer>
+          )}
+        </View>
       </AuthProvider>
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  splashContainer: {
+  root: {
     flex: 1,
-    backgroundColor: '#0E0D16',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  splashContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  splashTitle: {
-    fontSize: 48,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 8,
-    textAlign: 'center',
-  },
-  splashSubtitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#FF4655',
-    letterSpacing: 3,
-    marginTop: 8,
-    textTransform: 'uppercase',
-  },
-  loader: {
-    marginTop: 32,
+    backgroundColor: '#0A0A0C',
   },
 });

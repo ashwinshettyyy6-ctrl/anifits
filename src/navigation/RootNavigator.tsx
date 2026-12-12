@@ -46,7 +46,7 @@ export const AuthNavigator: React.FC = () => {
       screenOptions={{
         headerShown: false,
         animation: 'slide_from_right',
-        contentStyle: { backgroundColor: '#0E0D16' },
+        contentStyle: { backgroundColor: '#0A0A0C' },
       }}
     >
       <AuthStack.Screen name="Login" component={LoginScreen} />
@@ -69,7 +69,7 @@ export const OnboardingNavigator: React.FC = () => {
           headerShown: false,
           gestureEnabled: false,
           animation: 'slide_from_right',
-          contentStyle: { backgroundColor: '#0E0D16' },
+          contentStyle: { backgroundColor: '#0A0A0C' },
         }}
       >
         <OnboardingStack.Screen
@@ -127,8 +127,12 @@ export const RootNavigator: React.FC = () => {
     return <OnboardingNavigator />;
   }
 
-  // 3. Authenticated and completed onboarding: Main Tabs
-  return <TabNavigator />;
+  // 3. Authenticated and completed onboarding: Main Tabs (wrapped in OnboardingProvider so screens can read saved character)
+  return (
+    <OnboardingProvider>
+      <TabNavigator />
+    </OnboardingProvider>
+  );
 };
 
 export default RootNavigator;
