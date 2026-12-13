@@ -31,6 +31,8 @@ const COLORS = {
 interface SignUpScreenProps {
   navigation?: {
     navigate: (screen: string) => void;
+    goBack?: () => void;
+    canGoBack?: () => boolean;
   };
   onNavigateToLogin?: () => void;
 }
@@ -100,10 +102,18 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
     }
   };
 
+  const handleGoBack = () => {
+    if (navigation?.goBack && navigation.canGoBack?.() !== false) {
+      navigation.goBack();
+    } else {
+      handleGoToLogin();
+    }
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <StatusBar barStyle="light-content" />
       <ScrollView
@@ -112,8 +122,19 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.heroBanner}>
-          <View style={styles.badgePill}>
-            <Text style={styles.badgePillText}>BEGIN REGIMEN</Text>
+          <View style={styles.heroTopRow}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={handleGoBack}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              activeOpacity={0.75}
+            >
+              <Text style={styles.backButtonText}>←</Text>
+            </TouchableOpacity>
+            <View style={styles.badgePill}>
+              <Text style={styles.badgePillText}>BEGIN REGIMEN</Text>
+            </View>
           </View>
           <Text style={styles.heroHeadline}>Create Profile</Text>
           <Text style={styles.heroSubline}>Select your anime archetype and start leveling up</Text>
@@ -241,6 +262,27 @@ const styles = StyleSheet.create({
     paddingTop: Platform.OS === 'ios' ? 64 : 44,
     paddingBottom: 24,
   },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 20,
+    marginRight: 12,
+  },
+  backButtonText: {
+    color: COLORS.text,
+    fontSize: 24,
+    lineHeight: 28,
+  },
   badgePill: {
     alignSelf: 'flex-start',
     backgroundColor: '#261208',
@@ -249,7 +291,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 20,
-    marginBottom: 12,
   },
   badgePillText: {
     color: COLORS.accent,
