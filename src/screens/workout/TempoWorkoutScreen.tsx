@@ -15,22 +15,41 @@ import * as Haptics from 'expo-haptics';
 import { ALL_CHARACTERS, DEFAULT_CHARACTER_ID, getCharacterById } from '../../constants/characters';
 import { PlanExercise, getExerciseRestInfo } from '../../constants/trainingPlans';
 import Model3DViewer from '../../components/Model3DViewer';
+import {
+  TempoOption,
+  TEMPO_SECONDS,
+  TEMPO_LABELS,
+  getTempoPolicy,
+  getNearestAllowedTempo,
+} from '../../constants/tempo';
 
-export type TempoOption = 'slow' | 'normal' | 'fast';
+export type { TempoOption };
+export { TEMPO_SECONDS };
 
-export const TEMPO_SECONDS: Record<TempoOption, number> = {
-  slow: 4,
-  normal: 3,
-  fast: 2,
-};
+const WARMUP_DURATION_SEC = 40;
+const COOLDOWN_DURATION_SEC = 40;
 
-const TEMPO_LABELS: Record<TempoOption, { label: string; sub: string }> = {
-  slow: { label: 'Slow', sub: '4s / rep' },
-  normal: { label: 'Normal', sub: '3s / rep' },
-  fast: { label: 'Fast', sub: '2s / rep' },
-};
+const WARMUP_CUES = [
+  'Arm circles',
+  'Hip circles',
+  'Torso twists',
+  'Easy march in place',
+];
 
-export type WorkoutPhaseState = 'ready' | 'exercising' | 'resting' | 'completed';
+const COOLDOWN_CUES = [
+  'Slow deep breaths',
+  'Chest stretch',
+  'Quad stretch',
+  'Shoulder rolls',
+];
+
+export type WorkoutPhaseState =
+  | 'warmup'
+  | 'ready'
+  | 'exercising'
+  | 'resting'
+  | 'cooldown'
+  | 'completed';
 
 export interface TempoWorkoutSummary {
   exerciseName: string;
@@ -128,10 +147,28 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
     [currentExercise]
   );
 
-  const [tempo, setTempo] = useState<TempoOption>(defaultTempo);
+  const tempoPolicy = useMemo(
+    () => getTempoPolicy(currentExercise?.name || '', isHold),
+    [currentExercise?.name, isHold]
+  );
+
+  const [tempo, setTempo] = useState<TempoOption>(() => {
+    const initialEx = safeQueue[startIdx];
+    const initialPolicy = getTempoPolicy(
+      initialEx?.name || '',
+      isIsometricHoldExercise(initialEx)
+    );
+    return initialPolicy.allowed.length > 0
+      ? getNearestAllowedTempo(defaultTempo, initialPolicy.allowed)
+      : defaultTempo;
+  });
   const tempoSeconds = TEMPO_SECONDS[tempo];
 
-  const [phaseState, setPhaseState] = useState<WorkoutPhaseState>('ready');
+  const [phaseState, setPhaseState] = useState<WorkoutPhaseState>(() =>
+    safeQueue.length > 0 ? 'warmup' : 'ready'
+  );
+  const [warmupRemaining, setWarmupRemaining] = useState<number>(WARMUP_DURATION_SEC);
+  const [cooldownRemaining, setCooldownRemaining] = useState<number>(COOLDOWN_DURATION_SEC);
   const [readyCountdown, setReadyCountdown] = useState<number>(3);
   const [currentSet, setCurrentSet] = useState<number>(1);
   const [currentReps, setCurrentReps] = useState<number>(0);
@@ -139,7 +176,7 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
   const [restRemaining, setRestRemaining] = useState<number>(restSecondsForExercise);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
-  const [cueLabel, setCueLabel] = useState<string>('GET READY');
+  const [cueLabel, setCueLabel] = useState<string>('WARM-UP');
 
   // Accumulated totals across the entire queue
   const totalRepsRef = useRef<number>(0);
@@ -205,6 +242,10 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
         const nextEx = safeQueue[nextIdx];
         const nextIsHold = isIsometricHoldExercise(nextEx);
         const nextTarget = Math.max(1, nextEx.reps || 12);
+        const nextPolicy = getTempoPolicy(nextEx.name, nextIsHold);
+        if (nextPolicy.allowed.length > 0 && !nextPolicy.allowed.includes(tempo)) {
+          setTempo(getNearestAllowedTempo(tempo, nextPolicy.allowed));
+        }
         animationPhaseRef.current = 0;
         holdAccumRef.current = 0;
         setExerciseIdx(nextIdx);
@@ -216,10 +257,15 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
         setPhaseState('ready');
         triggerHaptic('transition');
       } else {
-        finishWorkout();
+        animationPhaseRef.current = 0;
+        holdAccumRef.current = 0;
+        setCooldownRemaining(COOLDOWN_DURATION_SEC);
+        setCueLabel('COOL-DOWN');
+        setPhaseState('cooldown');
+        triggerHaptic('transition');
       }
     },
-    [exerciseIdx, safeQueue, finishWorkout, triggerHaptic]
+    [exerciseIdx, safeQueue, tempo, triggerHaptic]
   );
 
   const handleSetComplete = useCallback(() => {
@@ -245,6 +291,31 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
     }, 1000);
     return () => clearInterval(timer);
   }, [safeQueue.length, phaseState, isPaused]);
+
+  // Warm-up 40s countdown (freezes when paused; earns no XP/sets)
+  useEffect(() => {
+    if (safeQueue.length === 0 || phaseState !== 'warmup' || isPaused) return;
+    if (warmupRemaining <= 0) {
+      setReadyCountdown(3);
+      setCueLabel('GET READY');
+      triggerHaptic('transition');
+      setPhaseState('ready');
+      return;
+    }
+    const t = setTimeout(() => setWarmupRemaining((r) => Math.max(0, r - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [safeQueue.length, phaseState, isPaused, warmupRemaining, triggerHaptic]);
+
+  // Cool-down 40s countdown (freezes when paused; earns no XP/sets)
+  useEffect(() => {
+    if (safeQueue.length === 0 || phaseState !== 'cooldown' || isPaused) return;
+    if (cooldownRemaining <= 0) {
+      finishWorkout();
+      return;
+    }
+    const t = setTimeout(() => setCooldownRemaining((r) => Math.max(0, r - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [safeQueue.length, phaseState, isPaused, cooldownRemaining, finishWorkout]);
 
   // Initial 3-2-1 Ready Countdown
   useEffect(() => {
@@ -363,14 +434,40 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
       onBack?.();
       return;
     }
+    const hasCompletedProgress =
+      completedSetsRef.current > 0 || exercisesCompletedRef.current > 0;
+
     Alert.alert(
-      'End Workout?',
-      'Your current workout progress will be discarded if you leave now.',
+      'End workout?',
+      hasCompletedProgress
+        ? 'You can save the sets you finished so far, keep going, or discard this session.'
+        : 'You have not finished any sets yet. Keep going or head back whenever you are ready.',
       [
-        { text: 'Keep Training', style: 'cancel' },
+        {
+          text: 'Finish and save progress',
+          onPress: () => {
+            if (hasCompletedProgress) {
+              finishWorkout();
+            } else {
+              onBack?.();
+            }
+          },
+        },
+        { text: 'Keep training', style: 'cancel' },
         { text: 'Discard', style: 'destructive', onPress: () => onBack?.() },
       ]
     );
+  };
+
+  const handleSkipSet = () => {
+    triggerHaptic('click');
+    if (currentSet < totalSets) {
+      setRestRemaining(restSecondsForExercise);
+      setCueLabel('REST');
+      setPhaseState('resting');
+    } else {
+      advanceToNextExercise(false);
+    }
   };
 
   const handleSkipExercise = () => {
@@ -402,6 +499,15 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
   }
 
   const instruction = getExerciseInstruction(currentExercise, isHold);
+  const warmupCueIdx = Math.min(
+    WARMUP_CUES.length - 1,
+    Math.floor((WARMUP_DURATION_SEC - warmupRemaining) / 10)
+  );
+  const cooldownCueIdx = Math.min(
+    COOLDOWN_CUES.length - 1,
+    Math.floor((COOLDOWN_DURATION_SEC - cooldownRemaining) / 10)
+  );
+  const isWarmupOrCooldown = phaseState === 'warmup' || phaseState === 'cooldown';
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -415,10 +521,18 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
 
         <View style={styles.headerCenter}>
           <Text style={styles.splitLabel} numberOfLines={1}>
-            {(splitTitle || character.name).toUpperCase()} · {exerciseIdx + 1}/{safeQueue.length}
+            {phaseState === 'warmup'
+              ? `${(splitTitle || character.name).toUpperCase()} · WARM-UP`
+              : phaseState === 'cooldown'
+              ? `${(splitTitle || character.name).toUpperCase()} · COOL-DOWN`
+              : `${(splitTitle || character.name).toUpperCase()} · ${exerciseIdx + 1}/${safeQueue.length}`}
           </Text>
           <Text style={styles.exerciseTitle} numberOfLines={1}>
-            {currentExercise.name}
+            {phaseState === 'warmup'
+              ? 'Warm-up'
+              : phaseState === 'cooldown'
+              ? 'Cool-down'
+              : currentExercise.name}
           </Text>
         </View>
 
@@ -443,99 +557,167 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
           {/* Phase Cue Badge */}
           <View style={styles.cuePill} pointerEvents="none">
             <Text style={styles.cuePillText}>
-              {isPaused ? 'PAUSED' : phaseState === 'ready' ? `STARTING IN ${readyCountdown}` : cueLabel}
+              {isPaused
+                ? 'PAUSED'
+                : phaseState === 'warmup'
+                ? `WARM-UP · ${warmupRemaining}s`
+                : phaseState === 'cooldown'
+                ? `COOL-DOWN · ${cooldownRemaining}s`
+                : phaseState === 'ready'
+                ? `STARTING IN ${readyCountdown}`
+                : cueLabel}
             </Text>
           </View>
         </View>
 
-        {/* Character Animation Counter & Set Card */}
-        <View style={styles.counterCard}>
-          <View style={styles.counterRow}>
-            <View style={styles.counterCol}>
-              <Text style={styles.counterLabel}>
-                {isHold ? 'HOLD REMAINING' : 'CHARACTER REPS'}
+        {isWarmupOrCooldown ? (
+          <View style={styles.phaseCard}>
+            <Text style={styles.sectionLabel}>
+              {phaseState === 'warmup' ? '40s WARM-UP' : '40s COOL-DOWN'}
+            </Text>
+            <Text style={styles.phaseCueTitle}>
+              {phaseState === 'warmup'
+                ? WARMUP_CUES[warmupCueIdx]
+                : COOLDOWN_CUES[cooldownCueIdx]}
+            </Text>
+            <Text style={styles.phaseTimerText}>
+              {phaseState === 'warmup' ? `${warmupRemaining}s` : `${cooldownRemaining}s`}
+            </Text>
+            <TouchableOpacity
+              style={styles.skipPhaseBtn}
+              onPress={() => {
+                triggerHaptic('click');
+                if (phaseState === 'warmup') {
+                  setReadyCountdown(3);
+                  setCueLabel('GET READY');
+                  setPhaseState('ready');
+                } else {
+                  finishWorkout();
+                }
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.skipPhaseBtnText}>
+                {phaseState === 'warmup' ? 'Skip Warm-up' : 'Skip Cool-down'}
               </Text>
-              <Animated.Text
-                style={[styles.counterValue, { transform: [{ scale: repScaleAnim }] }]}
-              >
-                {isHold ? `${holdRemaining}s` : `${currentReps} / ${targetReps}`}
-              </Animated.Text>
-            </View>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <>
+            {/* Character Animation Counter & Set Card */}
+            <View style={styles.counterCard}>
+              <View style={styles.counterRow}>
+                <View style={styles.counterCol}>
+                  <Text style={styles.counterLabel}>
+                    {isHold ? 'HOLD REMAINING' : 'CHARACTER REPS'}
+                  </Text>
+                  <Animated.Text
+                    style={[styles.counterValue, { transform: [{ scale: repScaleAnim }] }]}
+                  >
+                    {isHold ? `${holdRemaining}s` : `${currentReps} / ${targetReps}`}
+                  </Animated.Text>
+                </View>
 
-            <View style={styles.dividerV} />
+                <View style={styles.dividerV} />
 
-            <View style={styles.counterCol}>
-              <Text style={styles.counterLabel}>SET</Text>
-              <Text style={styles.counterValue}>
-                {currentSet} / {totalSets}
+                <View style={styles.counterCol}>
+                  <Text style={styles.counterLabel}>SET</Text>
+                  <Text style={styles.counterValue}>
+                    {currentSet} / {totalSets}
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.counterDisclaimer}>
+                Follow the character’s animation pace · {currentExercise.prescription}
               </Text>
             </View>
-          </View>
 
-          <Text style={styles.counterDisclaimer}>
-            Follow the character’s animation pace · {currentExercise.prescription}
-          </Text>
-        </View>
+            {/* Rest Banner when Resting */}
+            {phaseState === 'resting' && (
+              <View style={styles.restCard}>
+                <View>
+                  <Text style={styles.restLabel}>REST BETWEEN SETS</Text>
+                  <Text style={styles.restTimer}>{restRemaining}s</Text>
+                </View>
+                <View style={styles.restActions}>
+                  <TouchableOpacity
+                    style={styles.restSecondaryBtn}
+                    onPress={() => setRestRemaining((r) => r + 15)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.restSecondaryText}>+15s</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.restPrimaryBtn}
+                    onPress={() => setRestRemaining(0)}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.restPrimaryText}>Skip Rest</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
 
-        {/* Rest Banner when Resting */}
-        {phaseState === 'resting' && (
-          <View style={styles.restCard}>
-            <View>
-              <Text style={styles.restLabel}>REST BETWEEN SETS</Text>
-              <Text style={styles.restTimer}>{restRemaining}s</Text>
+            {/* Tempo Selector (hidden for isometric holds) */}
+            {tempoPolicy.showControls && (
+              <View style={styles.tempoCard}>
+                <Text style={styles.sectionLabel}>TEMPO PACE</Text>
+                <View style={styles.tempoRow}>
+                  {(['slow', 'normal', 'fast'] as TempoOption[]).map((opt) => {
+                    const active = tempo === opt;
+                    const allowed = tempoPolicy.allowed.includes(opt);
+                    return (
+                      <TouchableOpacity
+                        key={opt}
+                        disabled={!allowed}
+                        style={[
+                          styles.tempoPill,
+                          active && styles.tempoPillActive,
+                          !allowed && styles.tempoPillDisabled,
+                        ]}
+                        onPress={() => {
+                          if (!allowed) return;
+                          triggerHaptic('click');
+                          setTempo(opt);
+                        }}
+                        activeOpacity={0.8}
+                      >
+                        <Text
+                          style={[
+                            styles.tempoTitle,
+                            active && styles.tempoTitleActive,
+                            !allowed && styles.tempoTextDisabled,
+                          ]}
+                        >
+                          {TEMPO_LABELS[opt].label}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.tempoSub,
+                            active && styles.tempoSubActive,
+                            !allowed && styles.tempoTextDisabled,
+                          ]}
+                        >
+                          {allowed ? TEMPO_LABELS[opt].sub : 'Disabled'}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                {tempoPolicy.disabledReason ? (
+                  <Text style={styles.tempoReasonText}>{tempoPolicy.disabledReason}</Text>
+                ) : null}
+              </View>
+            )}
+
+            {/* Exercise Instructions */}
+            <View style={styles.instructionCard}>
+              <Text style={styles.sectionLabel}>FORM CUES</Text>
+              <Text style={styles.instructionText}>{instruction}</Text>
             </View>
-            <View style={styles.restActions}>
-              <TouchableOpacity
-                style={styles.restSecondaryBtn}
-                onPress={() => setRestRemaining((r) => r + 15)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.restSecondaryText}>+15s</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.restPrimaryBtn}
-                onPress={() => setRestRemaining(0)}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.restPrimaryText}>Skip Rest</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          </>
         )}
-
-        {/* Tempo Selector */}
-        <View style={styles.tempoCard}>
-          <Text style={styles.sectionLabel}>TEMPO PACE</Text>
-          <View style={styles.tempoRow}>
-            {(['slow', 'normal', 'fast'] as TempoOption[]).map((opt) => {
-              const active = tempo === opt;
-              return (
-                <TouchableOpacity
-                  key={opt}
-                  style={[styles.tempoPill, active && styles.tempoPillActive]}
-                  onPress={() => {
-                    triggerHaptic('click');
-                    setTempo(opt);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.tempoTitle, active && styles.tempoTitleActive]}>
-                    {TEMPO_LABELS[opt].label}
-                  </Text>
-                  <Text style={[styles.tempoSub, active && styles.tempoSubActive]}>
-                    {TEMPO_LABELS[opt].sub}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Exercise Instructions */}
-        <View style={styles.instructionCard}>
-          <Text style={styles.sectionLabel}>FORM CUES</Text>
-          <Text style={styles.instructionText}>{instruction}</Text>
-        </View>
 
         {/* Controls: Pause/Resume & Skip Exercise */}
         <View style={styles.controlsRow}>
@@ -550,16 +732,39 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
             <Text style={styles.pauseBtnText}>{isPaused ? 'Resume' : 'Pause'}</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.controlBtn, styles.skipBtn]}
-            onPress={handleSkipExercise}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.skipBtnText}>
-              {exerciseIdx + 1 < safeQueue.length ? 'Skip Exercise' : 'Finish'}
-            </Text>
-          </TouchableOpacity>
+          {!isWarmupOrCooldown && (
+            <TouchableOpacity
+              style={[styles.controlBtn, styles.skipBtn]}
+              onPress={handleSkipExercise}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.skipBtnText}>
+                {exerciseIdx + 1 < safeQueue.length ? 'Skip Exercise' : 'Finish'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
+
+        {/* Secondary Controls: Skip Set & Can't Continue */}
+        {!isWarmupOrCooldown && (
+          <View style={styles.secondaryControlsRow}>
+            <TouchableOpacity
+              style={styles.secondaryControlBtn}
+              onPress={handleSkipSet}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.secondaryControlText}>Skip set</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.secondaryControlBtn}
+              onPress={handleSkipExercise}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.secondaryControlText}>Can't continue</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -788,6 +993,54 @@ const styles = StyleSheet.create({
     color: '#1A1A1A',
     fontWeight: '700',
   },
+  tempoPillDisabled: {
+    opacity: 0.45,
+  },
+  tempoTextDisabled: {
+    color: COLORS.textSecondary,
+  },
+  tempoReasonText: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    marginTop: 8,
+  },
+  phaseCard: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 20,
+    alignItems: 'center',
+  },
+  phaseCueTitle: {
+    color: COLORS.text,
+    fontSize: 22,
+    fontWeight: '900',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  phaseTimerText: {
+    color: COLORS.accent,
+    fontSize: 32,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+    marginBottom: 14,
+  },
+  skipPhaseBtn: {
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  skipPhaseBtnText: {
+    color: COLORS.text,
+    fontSize: 13,
+    fontWeight: '800',
+  },
   instructionCard: {
     marginHorizontal: 16,
     marginBottom: 16,
@@ -831,6 +1084,27 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 15,
     fontWeight: '800',
+  },
+  secondaryControlsRow: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginTop: 10,
+    gap: 10,
+  },
+  secondaryControlBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryControlText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
   },
   emptyWrap: {
     flex: 1,
