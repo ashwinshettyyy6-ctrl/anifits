@@ -59,7 +59,7 @@ export const MALE_CHARACTERS: Character[] = [
     gender: 'male',
     archetype: 'Shadow Monarch',
     description: 'Lean, powerful all-rounder; strength plus conditioning.',
-    accentColor: '#AF52DE',
+    accentColor: '#BF5AF2',
     image: require('../../assets/characters/sung-jin-woo.jpg'),
     stats: { power: 94, speed: 96, build: 84, endurance: 90 },
     workoutFocus: ['Strength', 'Intervals', 'Agility'],
@@ -224,7 +224,7 @@ export const MALE_CHARACTERS: Character[] = [
     gender: 'male',
     archetype: 'Limitless',
     description: 'Lean athletic build; shoulder stability, core & mobility.',
-    accentColor: '#64D2FF',
+    accentColor: '#5AC8FA',
     image: require('../../assets/characters/gojo.jpg'),
     stats: { power: 94, speed: 98, build: 78, endurance: 92 },
     workoutFocus: ['Shoulders', 'Core', 'Mobility'],
@@ -392,7 +392,7 @@ export const FEMALE_CHARACTERS: Character[] = [
     gender: 'female',
     archetype: 'Flash Goddess',
     description: 'Speed, agility, springiness & lean athletic strength.',
-    accentColor: '#AF52DE',
+    accentColor: '#BF5AF2',
     image: require('../../assets/characters/yoruichi.jpg'),
     stats: { power: 88, speed: 100, build: 80, endurance: 92 },
     workoutFocus: ['Sprint Efforts', 'Single-Leg', 'Agility'],
@@ -493,6 +493,10 @@ export const FEMALE_CHARACTERS: Character[] = [
 ];
 
 export const ALL_CHARACTERS: Character[] = [...MALE_CHARACTERS, ...FEMALE_CHARACTERS];
+
+export const DEFAULT_CHARACTER_ID: string = ALL_CHARACTERS[0].id;
+
+export const getDefaultCharacter = (): Character => ALL_CHARACTERS[0];
 
 export const getCharacterById = (id: string): Character | undefined => {
   return ALL_CHARACTERS.find((char) => char.id === id);

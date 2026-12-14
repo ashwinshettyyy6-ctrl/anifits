@@ -13,44 +13,11 @@ import { Asset } from 'expo-asset';
 import { File as ExpoFile, Paths } from 'expo-file-system';
 import * as THREE from 'three';
 import * as Haptics from 'expo-haptics';
-import { Character, getCharacterImageSource } from '../constants/characters';
+import { Character, DEFAULT_CHARACTER_ID, getCharacterImageSource } from '../constants/characters';
 import { CHARACTER_MODELS } from '../constants/characterModels';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const VIEWPORT_H = Math.min(340, Math.round(SCREEN_WIDTH * 0.84));
-
-const ACCENT: Record<string, string> = {
-  'toji-zenin':   '#FF5E1E',
-  'zoro':         '#30D158',
-  'saitama':      '#FFD60A',
-  'goku':         '#FF9F0A',
-  'vegeta':       '#0A84FF',
-  'asta':         '#FF453A',
-  'sung-jin-woo': '#BF5AF2',
-  'gojo':         '#5AC8FA',
-  'garou':        '#FF9F0A',
-  'escanor':      '#FFD60A',
-  'baki':         '#FF453A',
-  'yujiro':       '#FF3B30',
-  'levi':         '#64D2FF',
-  'eren':         '#30D158',
-  'ichigo':       '#FF5E1E',
-  'tanjiro':      '#30D158',
-  'rengoku':      '#FF5E1E',
-  'all-might':    '#FFD60A',
-  'rock-lee':     '#30D158',
-  'kenshiro':     '#0A84FF',
-  'maki-zenin':   '#FF5E1E',
-  'nobara':       '#FF9F0A',
-  'yoruichi':     '#BF5AF2',
-  'mikasa':       '#FF453A',
-  'mirko':        '#FFD60A',
-  'erza':         '#FF453A',
-  'tsunade':      '#30D158',
-  'android-18':   '#64D2FF',
-  'mereoleona':   '#FF5E1E',
-  'sakura':       '#FF2D55',
-};
 
 interface RenderablePart {
   mesh: THREE.Mesh;
@@ -325,7 +292,7 @@ async function parseAndCacheAnifV2(characterId: string, bytes: Uint8Array): Prom
 }
 
 async function loadCharacterMeshAsset(characterId: string): Promise<UnpackedMeshV2> {
-  const mod = CHARACTER_MODELS[characterId] ?? CHARACTER_MODELS['toji-zenin'];
+  const mod = CHARACTER_MODELS[characterId] ?? CHARACTER_MODELS[DEFAULT_CHARACTER_ID];
   const asset = Asset.fromModule(mod);
   await asset.downloadAsync();
   const uri = asset.localUri || asset.uri;
@@ -525,8 +492,8 @@ export const Model3DViewer: React.FC<Props> = ({
   viewportHeight,
 }) => {
   const accent = useMemo(
-    () => ACCENT[character.id] ?? character.accentColor ?? '#FF5E1E',
-    [character.id, character.accentColor]
+    () => character.accentColor ?? '#FF5E1E',
+    [character.accentColor]
   );
 
   const [meshLoaded, setMeshLoaded] = useState(false);

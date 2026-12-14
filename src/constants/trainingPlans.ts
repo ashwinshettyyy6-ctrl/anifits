@@ -4,6 +4,8 @@
  * rotating daily muscle-group splits across Monday–Sunday.
  */
 
+import { DEFAULT_CHARACTER_ID } from './characters';
+
 export type TrainingTrack = 'gym' | 'home';
 export type ExerciseCategory =
   | 'Chest & Shoulders'
@@ -810,7 +812,7 @@ for (const bp of BP_LIST) {
 }
 
 export function getTrainingPlan(characterId: string): CharacterTrainingPlan {
-  return TRAINING_PLANS[characterId] || TRAINING_PLANS['saitama'];
+  return TRAINING_PLANS[characterId] || TRAINING_PLANS[DEFAULT_CHARACTER_ID] || Object.values(TRAINING_PLANS)[0];
 }
 
 export function getTodaySplitIndex(): number {

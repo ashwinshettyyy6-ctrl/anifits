@@ -14,7 +14,7 @@ import TempoWorkoutScreen, { TempoOption } from '../screens/workout/TempoWorkout
 import CompletionScreen from '../screens/workout/CompletionScreen';
 import { PlanExercise } from '../constants/trainingPlans';
 import { useAuth } from '../contexts/AuthContext';
-import { getCharacterById } from '../constants/characters';
+import { DEFAULT_CHARACTER_ID, getCharacterById, getDefaultCharacter } from '../constants/characters';
 
 const TAB_COLORS = {
   bg: '#141418',
@@ -196,7 +196,7 @@ export const BottomTabNavigator: React.FC = () => {
 const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
   const { profile, completeWorkoutSession } = useAuth();
   const params = route.params || {};
-  const charId = params.characterId || profile?.selected_character_id || 'toji-zenin';
+  const charId = params.characterId || profile?.selected_character_id || DEFAULT_CHARACTER_ID;
   const sessionIdRef = useRef<string>(`ws_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
   const submittedRef = useRef<boolean>(false);
 
@@ -221,7 +221,7 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
           completedSets: summary.totalSets,
           sessionId: sessionIdRef.current,
         });
-        const activeCharacter = getCharacterById(charId);
+        const activeCharacter = getCharacterById(charId) || getDefaultCharacter();
 
         navigation.navigate('Completion', {
           reps: summary.totalReps,
@@ -233,8 +233,8 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
           longestStreak: completionResult.longestStreak,
           workoutsToday: completionResult.workoutsToday,
           totalWorkouts: completionResult.totalWorkouts,
-          characterEmoji: activeCharacter?.silhouetteEmoji || '⚡',
-          characterName: activeCharacter?.name || 'Toji Zenin',
+          characterEmoji: activeCharacter.silhouetteEmoji,
+          characterName: activeCharacter.name,
           xpEarned: completionResult.xpEarned,
           totalXp: completionResult.totalXp,
           currentLevel: completionResult.currentLevel,

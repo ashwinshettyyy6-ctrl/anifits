@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { ALL_CHARACTERS, getCharacterById } from '../../constants/characters';
+import { ALL_CHARACTERS, DEFAULT_CHARACTER_ID, getCharacterById } from '../../constants/characters';
 import { PlanExercise, getExerciseRestInfo } from '../../constants/trainingPlans';
 import Model3DViewer from '../../components/Model3DViewer';
 
@@ -101,7 +101,7 @@ function getExerciseInstruction(ex: PlanExercise, isHold: boolean): string {
 }
 
 export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
-  characterId = 'toji-zenin',
+  characterId = DEFAULT_CHARACTER_ID,
   exercises = [],
   splitTitle,
   initialExerciseIndex = 0,

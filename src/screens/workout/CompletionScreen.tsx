@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import ProgressBar from '../../components/ProgressBar';
+import { getDefaultCharacter } from '../../constants/characters';
 import { getLevelProgress } from '../../services/progressionService';
 
 export interface CompletionScreenProps {
@@ -61,8 +62,8 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
   longestStreak = 1,
   workoutsToday = 1,
   totalWorkouts = 1,
-  characterEmoji = '⚡',
-  characterName = 'Toji Zenin',
+  characterEmoji = getDefaultCharacter().silhouetteEmoji,
+  characterName = getDefaultCharacter().name,
   xpEarned = 0,
   totalXp = 0,
   currentLevel,
