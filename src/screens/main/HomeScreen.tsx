@@ -111,14 +111,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const userName = profile?.display_name || character.name.split(' ')[0];
 
   const handleStartWorkout = (exItem?: PlanExercise) => {
-    const chosen = exItem || dayWorkouts[0] || allWorkouts[0];
-    const rest = chosen ? getExerciseRestInfo(chosen) : { seconds: 90 };
+    const queue = exItem
+      ? [exItem]
+      : filteredWorkouts.length > 0
+      ? filteredWorkouts
+      : dayWorkouts;
+    const title = exItem
+      ? exItem.name
+      : selectedCategory === 'Today'
+      ? activeDay.splitTitle
+      : selectedCategory;
     if (navigation?.navigate) {
-      navigation.navigate('Camera', {
-        exerciseName: chosen?.name || 'Push-up',
-        targetReps: chosen?.reps || 12,
-        totalSets: chosen?.sets || 3,
-        restDurationSeconds: rest.seconds,
+      navigation.navigate('WorkoutSession', {
+        characterId: character.id,
+        exercises: queue,
+        splitTitle: title,
+        initialExerciseIndex: 0,
+        defaultTempo: 'normal',
       });
     }
   };

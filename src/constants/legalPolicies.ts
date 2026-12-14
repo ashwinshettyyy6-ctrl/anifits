@@ -1,7 +1,7 @@
 /**
  * AniFit Play Store Legal & Policy Documents
  * Offline-accessible Privacy Policy, Terms of Service, Health & Safety Disclaimer,
- * and Data Safety / Camera Disclosure required for Google Play Store distribution.
+ * and Data Safety Disclosure required for Google Play Store distribution.
  */
 
 export type PolicyKey = 'privacy' | 'terms' | 'health' | 'dataSafety';
@@ -31,8 +31,8 @@ export const POLICY_DOCUMENTS: Record<PolicyKey, PolicyDocument> = {
         body: 'AniFit ("we", "our", or "the App") respects your privacy. AniFit is designed as an on-device-first fitness companion that tracks workouts locally without selling your personal information or displaying third-party behavioral ads.',
       },
       {
-        heading: '2. Camera & Pose Tracking Data',
-        body: 'When you start a camera workout session, AniFit accesses your device camera solely to detect body keypoints and count repetitions in real time. Pose inference runs locally on your device. Raw camera video and frames are never recorded, stored to disk, or uploaded to any cloud server.',
+        heading: '2. Guided Workout & Character Animation Data',
+        body: 'AniFit runs tempo-guided workouts using on-device 3D character animations and timers. Workouts do not record video or use live camera tracking.',
       },
       {
         heading: '3. Photos & Media Access',
@@ -67,7 +67,7 @@ export const POLICY_DOCUMENTS: Record<PolicyKey, PolicyDocument> = {
       },
       {
         heading: '3. Fitness Guidance & User Responsibility',
-        body: 'AniFit provides automated rep counting, workout plans, and calorie estimates for educational and motivational fitness tracking only. You are solely responsible for ensuring your training space is safe, clear of hazards, and appropriate for physical exercise.',
+        body: 'AniFit provides tempo-guided workout pacing, training plans, and calorie estimates for educational and motivational fitness tracking only. You are solely responsible for ensuring your training space is safe, clear of hazards, and appropriate for physical exercise.',
       },
       {
         heading: '4. Acceptable Use',
@@ -101,19 +101,19 @@ export const POLICY_DOCUMENTS: Record<PolicyKey, PolicyDocument> = {
         body: 'Stop exercising immediately and seek medical attention if you feel sharp pain, chest discomfort, dizziness, faintness, or abnormal shortness of breath.',
       },
       {
-        heading: '4. AI Pose Estimation Limitations',
-        body: 'On-device pose estimation depends on lighting, camera placement, and clothing visibility. It assists with rep tracking and form cues but cannot prevent injury or replace certified human coaching.',
+        heading: '4. Guided Pacing Limitations',
+        body: 'Character animation cycles and tempo timers provide visual pacing cues only. They do not monitor your form or physical exertion and cannot prevent injury or replace certified human coaching.',
       },
     ],
   },
   dataSafety: {
     key: 'dataSafety',
-    title: 'Camera & Data Safety',
+    title: 'Data & Privacy Safety',
     lastUpdated: 'December 6, 2026',
     sections: [
       {
-        heading: 'Camera Permission (CAMERA)',
-        body: 'Used strictly during active workouts to detect joint landmarks on-device for automatic repetition counting. Video frames stay in transient memory and are discarded immediately.',
+        heading: 'Optional Photo Permissions',
+        body: 'If you choose to capture or upload an optional baseline progress photo during onboarding, camera or photo-library access is requested only for that photo and remains stored locally on your device.',
       },
       {
         heading: 'Local Device Storage',

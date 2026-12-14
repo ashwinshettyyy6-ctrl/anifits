@@ -21,6 +21,8 @@ import {
   Character,
 } from '../../constants/characters';
 import { formatReadableDate, parseLocalDateKey } from '../../services/streakService';
+import { getLevelProgress } from '../../services/progressionService';
+import XPCard from '../../components/XPCard';
 import LegalPolicyModal from '../../components/LegalPolicyModal';
 import { PolicyKey } from '../../constants/legalPolicies';
 
@@ -52,6 +54,10 @@ export const ProfileScreen: React.FC = () => {
   const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
 
   const todayFormatted = formatReadableDate(parseLocalDateKey(todayKey));
+  const levelProgress = getLevelProgress(profile?.total_xp ?? 0);
+  const currentLevel = profile?.current_level && profile.current_level > 0
+    ? Math.max(profile.current_level, levelProgress.level)
+    : levelProgress.level;
 
   const filteredCharacters = ALL_CHARACTERS.filter((c) => {
     if (filter === 'Male') return c.gender === 'male';
@@ -150,6 +156,19 @@ export const ProfileScreen: React.FC = () => {
           </View>
         </View>
 
+        {/* Live XP & Level Progression Card */}
+        <XPCard
+          name={displayName}
+          archetype={`${character.name} · ${levelProgress.totalXp} Total XP`}
+          level={currentLevel}
+          currentXp={levelProgress.xpIntoLevel}
+          nextLevelXp={levelProgress.xpNeededForNextLevel}
+          streakDays={streakData.currentStreak}
+          characterEmoji={character.silhouetteEmoji}
+          accentColor={character.accentColor}
+          style={{ marginBottom: 16 }}
+        />
+
         {/* Today's Visit + Training Streak Check */}
         <View style={styles.dailyStatusCard}>
           <View style={styles.dailyStatusHeader}>
@@ -214,7 +233,7 @@ export const ProfileScreen: React.FC = () => {
           >
             <View style={{ flex: 1 }}>
               <Text style={styles.menuTitle}>Privacy Policy</Text>
-              <Text style={styles.menuSub}>On-device camera & data protection</Text>
+              <Text style={styles.menuSub}>Local data & photo privacy protection</Text>
             </View>
             <Text style={styles.menuArrow}>›</Text>
           </TouchableOpacity>
@@ -249,7 +268,7 @@ export const ProfileScreen: React.FC = () => {
             onPress={() => setActivePolicy('dataSafety')}
           >
             <View style={{ flex: 1 }}>
-              <Text style={styles.menuTitle}>Camera & Data Safety</Text>
+              <Text style={styles.menuTitle}>Data & Privacy Safety</Text>
               <Text style={styles.menuSub}>How permissions & local storage work</Text>
             </View>
             <Text style={styles.menuArrow}>›</Text>

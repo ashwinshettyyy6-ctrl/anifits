@@ -11,10 +11,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import ProgressBar from '../../components/ProgressBar';
+import { getLevelProgress } from '../../services/progressionService';
 
 export interface CompletionScreenProps {
-  /** Total reps performed during workout */
+  /** Total character animation cycles / hold seconds during workout */
   reps?: number;
+  /** Completed sets across the session */
+  completedSets?: number;
+  /** Number of exercises completed in the queue */
+  exercisesCompleted?: number;
   /** Total workout time formatted */
   workoutTime?: string;
   /** Current streak count in days (visit + training) */
@@ -31,12 +37,24 @@ export interface CompletionScreenProps {
   characterEmoji?: string;
   /** Target character physique name */
   characterName?: string;
+  /** XP earned in this completed session */
+  xpEarned?: number;
+  /** Cumulative XP after this session */
+  totalXp?: number;
+  /** Current level after this session */
+  currentLevel?: number;
+  /** Whether the user reached a new level in this session */
+  leveledUp?: boolean;
+  /** True if saving XP failed (do not display XP as earned) */
+  xpPersistenceFailed?: boolean;
   /** Callback fired when 'Back to Training' is tapped */
   onBackToTraining?: () => void;
 }
 
 export const CompletionScreen: React.FC<CompletionScreenProps> = ({
   reps = 0,
+  completedSets,
+  exercisesCompleted,
   workoutTime = '0:00',
   streakDays = 1,
   trainingStreak = 1,
@@ -45,8 +63,15 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
   totalWorkouts = 1,
   characterEmoji = '⚡',
   characterName = 'Toji Zenin',
+  xpEarned = 0,
+  totalXp = 0,
+  currentLevel,
+  leveledUp = false,
+  xpPersistenceFailed = false,
   onBackToTraining,
 }) => {
+  const levelProgress = getLevelProgress(totalXp);
+  const displayLevel = currentLevel ?? levelProgress.level;
   // Staggered Entrance Animations
   const burstScale = useRef(new Animated.Value(0)).current;
   const burstOpacity = useRef(new Animated.Value(0)).current;
@@ -211,11 +236,11 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
           <View style={styles.statsCardInner}>
             <Text style={styles.statsCardHeader}>SUMMARY</Text>
 
-            {/* Top Stat Row: Real Reps & Daily Streak */}
+            {/* Top Stat Row: Workout Cycles & Daily Streak */}
             <View style={styles.statGridRow}>
               <View style={styles.statBox}>
                 <Text style={styles.statBoxNumber}>{reps}</Text>
-                <Text style={styles.statBoxLabel}>TOTAL REPS</Text>
+                <Text style={styles.statBoxLabel}>WORKOUT CYCLES</Text>
               </View>
 
               <View style={[styles.statBox, styles.statBoxHighlight]}>
@@ -253,19 +278,68 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
         </Animated.View>
 
         {/* ======================================================== */}
-        {/* PHYSIQUE & DAILY STREAK LOCKED IN */}
+        {/* LEVEL UP CELEBRATION (WHEN REACHED) */}
+        {/* ======================================================== */}
+        {leveledUp && !xpPersistenceFailed && (
+          <View style={styles.levelUpCard}>
+            <View style={styles.levelUpHeader}>
+              <Text style={styles.levelUpTrophyIcon}>🏆</Text>
+              <View>
+                <Text style={styles.levelUpHeading}>LEVEL UP!</Text>
+                <Text style={styles.levelUpSubheading}>Reached Level {displayLevel}</Text>
+              </View>
+            </View>
+            <Text style={styles.levelUpRewardText}>
+              Keep training consistently to climb even higher.
+            </Text>
+          </View>
+        )}
+
+        {/* ======================================================== */}
+        {/* XP & LEVEL PROGRESSION CARD */}
         {/* ======================================================== */}
         <View style={styles.xpCard}>
           <View style={styles.xpCardHeader}>
-            <Text style={styles.xpCardTitle}>PHYSIQUE GOAL</Text>
-            <Text style={styles.xpCurrentHighlight}>{characterName}</Text>
+            <Text style={styles.xpCardTitle}>
+              LEVEL {displayLevel} · {characterName.toUpperCase()}
+            </Text>
+            <Text style={styles.xpNumbers}>
+              <Text style={styles.xpCurrentHighlight}>
+                {xpPersistenceFailed
+                  ? 'XP NOT SAVED'
+                  : xpEarned > 0
+                  ? `+${xpEarned} XP`
+                  : '+0 XP'}
+              </Text>
+            </Text>
+          </View>
+
+          <ProgressBar
+            progress={levelProgress.progressRatio}
+            color="#FF5E1E"
+            height={8}
+            trackColor="#0A0A0C"
+            animated={true}
+          />
+
+          <View style={styles.xpFooter}>
+            <Text style={styles.xpGainText}>
+              {xpPersistenceFailed
+                ? 'Could not persist XP for this session'
+                : `${levelProgress.xpIntoLevel} / ${levelProgress.xpNeededForNextLevel} XP to Level ${displayLevel + 1}`}
+            </Text>
+            <Text style={styles.xpPercentText}>
+              {Math.round(levelProgress.progressRatio * 100)}%
+            </Text>
           </View>
 
           <View style={styles.xpFooter}>
             <Text style={styles.xpGainText}>
-              Streak updated · {totalWorkouts} sessions
+              {exercisesCompleted && completedSets
+                ? `${exercisesCompleted} exercises · ${completedSets} sets · ${totalWorkouts} sessions`
+                : `${totalWorkouts} sessions · Best ${longestStreak}d`}
             </Text>
-            <Text style={styles.xpPercentText}>Best {longestStreak}d</Text>
+            <Text style={styles.xpPercentText}>{levelProgress.totalXp} XP</Text>
           </View>
         </View>
 

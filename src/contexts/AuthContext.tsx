@@ -4,6 +4,7 @@ import React, {
   useEffect,
   useState,
   useCallback,
+  useRef,
   ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
@@ -20,6 +21,22 @@ import {
   recordWorkoutCompletion,
   clearStreakData,
 } from '../services/streakService';
+import { calculateWorkoutXp, getLevelProgress } from '../services/progressionService';
+
+export interface CompleteWorkoutOptions {
+  exercisesCompleted?: number;
+  completedSets?: number;
+  sessionId?: string;
+}
+
+export interface WorkoutCompletionResult extends StreakState {
+  xpEarned: number;
+  totalXp: number;
+  previousLevel: number;
+  currentLevel: number;
+  leveledUp: boolean;
+  persistenceFailed: boolean;
+}
 
 export interface AuthContextType {
   user: User | null;
@@ -43,7 +60,10 @@ export interface AuthContextType {
   updateProfile: (
     updates: Partial<Profile>
   ) => Promise<{ error: Error | null; data?: Profile | null }>;
-  completeWorkoutSession: (reps: number) => Promise<StreakState>;
+  completeWorkoutSession: (
+    reps: number,
+    options?: CompleteWorkoutOptions
+  ) => Promise<WorkoutCompletionResult>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -198,6 +218,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [streakData, setStreakData] = useState<StreakState>(() =>
     deriveStreakState({ days: {}, longestStreak: 0, lastUpdatedAt: '' })
   );
+
+  const profileRef = useRef<Profile | null>(profile);
+  profileRef.current = profile;
+  const streakDataRef = useRef<StreakState>(streakData);
+  streakDataRef.current = streakData;
+  const completedSessionIdsRef = useRef<Set<string>>(new Set());
 
   // Load local active session
   const loadLocalSession = async () => {
@@ -701,22 +727,72 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [user?.id, todayKey]);
 
-  // Record a completed training session for today's date & update streak
+  // Record a completed training session for today's date, update streak & award XP once
   const completeWorkoutSession = useCallback(
-    async (reps: number): Promise<StreakState> => {
+    async (
+      reps: number,
+      options?: CompleteWorkoutOptions
+    ): Promise<WorkoutCompletionResult> => {
+      const currentProfile = profileRef.current;
+      const existingXp = Math.max(0, currentProfile?.total_xp ?? 0);
+      const existingLevel = getLevelProgress(existingXp).level;
+
+      // Prevent duplicate XP / streak recording for the same workout sessionId
+      if (options?.sessionId && completedSessionIdsRef.current.has(options.sessionId)) {
+        return {
+          ...streakDataRef.current,
+          xpEarned: 0,
+          totalXp: existingXp,
+          previousLevel: existingLevel,
+          currentLevel: existingLevel,
+          leveledUp: false,
+          persistenceFailed: false,
+        };
+      }
+      if (options?.sessionId) {
+        completedSessionIdsRef.current.add(options.sessionId);
+      }
+
       const userId = user?.id || 'guest';
       const updated = await recordWorkoutCompletion(userId, reps);
       setStreakData(updated);
       setTodayKey(updated.todayKey);
 
+      const xpEarned = calculateWorkoutXp({
+        exercisesCompleted: options?.exercisesCompleted ?? 0,
+        completedSets: options?.completedSets ?? 0,
+        currentStreak: updated.currentStreak,
+      });
+
+      const nextTotalXp = existingXp + xpEarned;
+      const nextLevel = getLevelProgress(nextTotalXp).level;
+      const leveledUp = nextLevel > existingLevel;
+
+      let persistenceFailed = false;
       if (user) {
-        await updateProfile({
+        const res = await updateProfile({
           current_streak: updated.currentStreak,
           longest_streak: updated.longestStreak,
           total_workouts: updated.totalWorkouts,
+          total_xp: nextTotalXp,
+          current_level: nextLevel,
         });
+        if (res.error) {
+          persistenceFailed = true;
+        }
+      } else {
+        persistenceFailed = true;
       }
-      return updated;
+
+      return {
+        ...updated,
+        xpEarned: persistenceFailed ? 0 : xpEarned,
+        totalXp: persistenceFailed ? existingXp : nextTotalXp,
+        previousLevel: existingLevel,
+        currentLevel: persistenceFailed ? existingLevel : nextLevel,
+        leveledUp: persistenceFailed ? false : leveledUp,
+        persistenceFailed,
+      };
     },
     [user, updateProfile]
   );

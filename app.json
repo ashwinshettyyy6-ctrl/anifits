@@ -6,19 +6,13 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "newArchEnabled": true,
     "scheme": "anifits",
     "backgroundColor": "#0A0A0C",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0A0A0C"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.anifits.app",
       "infoPlist": {
-        "NSCameraUsageDescription": "Allow AniFit to access your camera for real-time AI workout form tracking."
+        "NSCameraUsageDescription": "Allow AniFit to access your camera when capturing an optional baseline progress photo."
       }
     },
     "android": {
@@ -40,20 +34,21 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "react-native-fast-tflite",
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "Allow AniFit to access your camera for on-device workout form tracking.",
-          "recordAudioAndroid": false
-        }
-      ],
       [
         "expo-image-picker",
         {
           "photosPermission": "Allow AniFit to access your photos for profile and physique progress."
         }
-      ]
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#0A0A0C"
+        }
+      ],
+      "expo-status-bar"
     ]
   }
 }

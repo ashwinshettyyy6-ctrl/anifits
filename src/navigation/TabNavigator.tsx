@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -10,8 +10,9 @@ import HomeScreen from '../screens/main/HomeScreen';
 import TrainScreen from '../screens/main/TrainScreen';
 import CalorieTrackerScreen from '../screens/main/CalorieTrackerScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
-import CameraScreen from '../screens/workout/CameraScreen';
+import TempoWorkoutScreen, { TempoOption } from '../screens/workout/TempoWorkoutScreen';
 import CompletionScreen from '../screens/workout/CompletionScreen';
+import { PlanExercise } from '../constants/trainingPlans';
 import { useAuth } from '../contexts/AuthContext';
 import { getCharacterById } from '../constants/characters';
 
@@ -33,17 +34,18 @@ export type MainTabParamList = {
 
 export type MainStackParamList = {
   MainTabs: undefined;
-  Camera: {
-    exerciseName?: string;
-    targetReps?: number;
-    totalSets?: number;
-    restDurationSeconds?: number;
-  } | undefined;
   WorkoutSession: {
+    characterId?: string;
+    exercises?: PlanExercise[];
+    splitTitle?: string;
+    initialExerciseIndex?: number;
+    defaultTempo?: TempoOption;
     workoutId?: string;
   } | undefined;
   Completion: {
     reps?: number;
+    completedSets?: number;
+    exercisesCompleted?: number;
     workoutTime?: string;
     streakDays?: number;
     trainingStreak?: number;
@@ -52,6 +54,11 @@ export type MainStackParamList = {
     totalWorkouts?: number;
     characterEmoji?: string;
     characterName?: string;
+    xpEarned?: number;
+    totalXp?: number;
+    currentLevel?: number;
+    leveledUp?: boolean;
+    xpPersistenceFailed?: boolean;
   } | undefined;
 };
 
@@ -185,36 +192,54 @@ export const BottomTabNavigator: React.FC = () => {
   );
 };
 
-// Camera screen modal wrapper bridging react-navigation and CameraScreen callbacks
-const CameraModalScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
+// Tempo workout session modal wrapper
+const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
   const { profile, completeWorkoutSession } = useAuth();
   const params = route.params || {};
+  const charId = params.characterId || profile?.selected_character_id || 'toji-zenin';
+  const sessionIdRef = useRef<string>(`ws_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+  const submittedRef = useRef<boolean>(false);
 
   return (
-    <CameraScreen
-      exerciseName={params.exerciseName}
-      targetReps={params.targetReps}
-      totalSets={params.totalSets}
-      restDurationSeconds={params.restDurationSeconds}
+    <TempoWorkoutScreen
+      characterId={charId}
+      exercises={params.exercises}
+      splitTitle={params.splitTitle}
+      initialExerciseIndex={params.initialExerciseIndex}
+      defaultTempo={params.defaultTempo}
       onBack={() => navigation.goBack()}
       onComplete={async (summary) => {
+        if (submittedRef.current) return;
+        submittedRef.current = true;
+
         const minutes = Math.floor(summary.durationSeconds / 60);
         const seconds = summary.durationSeconds % 60;
         const formattedTime = `${minutes}:${seconds.toString().padStart(2, '0')}`;
 
-        const updatedStreak = await completeWorkoutSession(summary.totalReps);
-        const activeCharacter = getCharacterById(profile?.selected_character_id || 'toji-zenin');
+        const completionResult = await completeWorkoutSession(summary.totalReps, {
+          exercisesCompleted: summary.exercisesCompleted,
+          completedSets: summary.totalSets,
+          sessionId: sessionIdRef.current,
+        });
+        const activeCharacter = getCharacterById(charId);
 
         navigation.navigate('Completion', {
           reps: summary.totalReps,
+          completedSets: summary.totalSets,
+          exercisesCompleted: summary.exercisesCompleted,
           workoutTime: formattedTime,
-          streakDays: updatedStreak.currentStreak,
-          trainingStreak: updatedStreak.trainingStreak,
-          longestStreak: updatedStreak.longestStreak,
-          workoutsToday: updatedStreak.workoutsToday,
-          totalWorkouts: updatedStreak.totalWorkouts,
+          streakDays: completionResult.currentStreak,
+          trainingStreak: completionResult.trainingStreak,
+          longestStreak: completionResult.longestStreak,
+          workoutsToday: completionResult.workoutsToday,
+          totalWorkouts: completionResult.totalWorkouts,
           characterEmoji: activeCharacter?.silhouetteEmoji || '⚡',
           characterName: activeCharacter?.name || 'Toji Zenin',
+          xpEarned: completionResult.xpEarned,
+          totalXp: completionResult.totalXp,
+          currentLevel: completionResult.currentLevel,
+          leveledUp: completionResult.leveledUp,
+          xpPersistenceFailed: completionResult.persistenceFailed,
         });
       }}
     />
@@ -249,17 +274,8 @@ export const TabNavigator: React.FC = () => {
         options={{ headerShown: false }}
       />
       <Stack.Screen
-        name="Camera"
-        component={CameraModalScreen}
-        options={{
-          headerShown: false,
-          presentation: 'fullScreenModal',
-          animation: 'slide_from_bottom',
-        }}
-      />
-      <Stack.Screen
         name="WorkoutSession"
-        component={CameraModalScreen}
+        component={WorkoutSessionModalScreen}
         options={{
           headerShown: false,
           presentation: 'fullScreenModal',

@@ -398,8 +398,99 @@ function buildStageScene(gl: ExpoWebGLRenderingContext, accentHex: string) {
   return { root, body, auraRing, particlesGroup, parts, rimColor: hexToRgbTuple(accentNum) };
 }
 
+export type WorkoutMovementType =
+  | 'idle'
+  | 'squat'
+  | 'pushup'
+  | 'jumpingjack'
+  | 'plank'
+  | 'lunge'
+  | 'situp'
+  | 'generic';
+
+export function resolveWorkoutMovement(exerciseName?: string): WorkoutMovementType {
+  if (!exerciseName) return 'idle';
+  const n = exerciseName.toLowerCase();
+  if (
+    n.includes('plank') ||
+    n.includes('hollow') ||
+    n.includes('dead bug') ||
+    n.includes('bird-dog') ||
+    n.includes('wall sit') ||
+    n.includes('dead hang') ||
+    n.includes('hold') ||
+    n.includes('carry')
+  ) {
+    return 'plank';
+  }
+  if (
+    n.includes('push-up') ||
+    n.includes('pushup') ||
+    n.includes('press') ||
+    n.includes('dip') ||
+    n.includes('bench') ||
+    n.includes('fly')
+  ) {
+    return 'pushup';
+  }
+  if (n.includes('lunge') || n.includes('split squat')) {
+    return 'lunge';
+  }
+  if (
+    n.includes('squat') ||
+    n.includes('deadlift') ||
+    n.includes('rdl') ||
+    n.includes('hinge') ||
+    n.includes('step-up') ||
+    n.includes('leg press') ||
+    n.includes('bridge') ||
+    n.includes('thrust')
+  ) {
+    return 'squat';
+  }
+  if (
+    n.includes('jumping jack') ||
+    n.includes('burpee') ||
+    n.includes('jump') ||
+    n.includes('hop') ||
+    n.includes('sprint') ||
+    n.includes('mountain climber') ||
+    n.includes('skater') ||
+    n.includes('high knees') ||
+    n.includes('march')
+  ) {
+    return 'jumpingjack';
+  }
+  if (
+    n.includes('sit-up') ||
+    n.includes('situp') ||
+    n.includes('crunch') ||
+    n.includes('v-sit') ||
+    n.includes('leg raise') ||
+    n.includes('knee raise') ||
+    n.includes('toes-to-bar') ||
+    n.includes('flutter') ||
+    n.includes('wiper')
+  ) {
+    return 'situp';
+  }
+  return 'generic';
+}
+
 interface Props {
   character: Character;
+  /** Optional exercise name for procedural workout animation */
+  exerciseName?: string;
+  /** Whether the character is actively performing the exercise (false during ready/rest/pause) */
+  isExercising?: boolean;
+  /** Whether the workout is paused */
+  isPaused?: boolean;
+  /** Cycle duration in seconds (default 3) */
+  tempoSeconds?: number;
+  /** Optional shared ref holding normalized cycle phase [0, 1) */
+  animationPhaseRef?: React.MutableRefObject<number>;
+  /** Optional viewport height override */
+  viewportHeight?: number;
 }
 
 class GLSafeBoundary extends React.Component<
@@ -424,7 +515,15 @@ class GLSafeBoundary extends React.Component<
   }
 }
 
-export const Model3DViewer: React.FC<Props> = ({ character }) => {
+export const Model3DViewer: React.FC<Props> = ({
+  character,
+  exerciseName,
+  isExercising = false,
+  isPaused = false,
+  tempoSeconds = 3,
+  animationPhaseRef,
+  viewportHeight,
+}) => {
   const accent = useMemo(
     () => ACCENT[character.id] ?? character.accentColor ?? '#FF5E1E',
     [character.id, character.accentColor]
@@ -441,6 +540,20 @@ export const Model3DViewer: React.FC<Props> = ({ character }) => {
   const rafRef = useRef<number | null>(null);
   const disposedRef = useRef(false);
   const lastQuadRef = useRef(-1);
+
+  // Refs synced without restarting GLView or renderLoop
+  const animConfigRef = useRef({
+    movement: resolveWorkoutMovement(exerciseName),
+    isExercising,
+    isPaused,
+    tempoSeconds: Math.max(0.5, tempoSeconds),
+  });
+  animConfigRef.current = {
+    movement: resolveWorkoutMovement(exerciseName),
+    isExercising,
+    isPaused,
+    tempoSeconds: Math.max(0.5, tempoSeconds),
+  };
 
   useEffect(() => {
     disposedRef.current = false;
@@ -642,8 +755,82 @@ export const Model3DViewer: React.FC<Props> = ({ character }) => {
         root.rotation.y = yawRef.current;
         root.rotation.x = pitchRef.current;
 
-        body.position.y = Math.sin(t * 2.0) * 0.016;
-        auraRing.rotation.z = t * 0.8;
+        const cfg = animConfigRef.current;
+        let targetPosY = Math.sin(t * 2.0) * 0.016;
+        let targetPosZ = 0;
+        let targetRotX = 0;
+        let targetRotZ = 0;
+        let targetScaleX = 1;
+        let targetScaleY = 1;
+        let targetScaleZ = 1;
+
+        if (cfg.isExercising && !cfg.isPaused && cfg.movement !== 'idle') {
+          const p = animationPhaseRef
+            ? ((animationPhaseRef.current % 1) + 1) % 1
+            : (t / cfg.tempoSeconds) % 1;
+          const wave = 0.5 - 0.5 * Math.cos(p * Math.PI * 2);
+          const hop = Math.sin(p * Math.PI);
+
+          switch (cfg.movement) {
+            case 'squat':
+              targetPosY = -0.34 * wave;
+              targetPosZ = -0.06 * wave;
+              targetRotX = 0.22 * wave;
+              targetScaleX = 1 + 0.05 * wave;
+              targetScaleY = 1 - 0.14 * wave;
+              targetScaleZ = 1 + 0.05 * wave;
+              break;
+            case 'pushup':
+              targetRotX = 1.05;
+              targetPosY = -0.18 - 0.22 * wave;
+              targetPosZ = 0.08 * wave;
+              break;
+            case 'jumpingjack':
+              targetPosY = 0.28 * hop;
+              targetRotZ = Math.sin(p * Math.PI * 2) * 0.05;
+              targetScaleX = 1 + 0.1 * wave;
+              targetScaleY = 1 + 0.04 * hop;
+              targetScaleZ = 1 + 0.06 * wave;
+              break;
+            case 'plank':
+              targetRotX = 1.22;
+              targetPosY = -0.38 + Math.sin(t * 2.6) * 0.018;
+              targetScaleY = 1 + Math.sin(t * 2.6) * 0.015;
+              break;
+            case 'lunge':
+              targetPosY = -0.26 * wave;
+              targetRotX = 0.14 * wave;
+              targetRotZ = Math.sin(p * Math.PI * 2) * 0.1;
+              targetScaleX = 1 + 0.03 * wave;
+              targetScaleY = 1 - 0.08 * wave;
+              break;
+            case 'situp':
+              targetRotX = -0.55 + 0.78 * wave;
+              targetPosY = -0.22 + 0.1 * wave;
+              targetPosZ = 0.12 * wave;
+              break;
+            case 'generic':
+            default:
+              targetPosY = -0.16 * wave;
+              targetRotX = 0.1 * wave;
+              targetScaleX = 1 + 0.04 * wave;
+              targetScaleY = 1 - 0.06 * wave;
+              targetScaleZ = 1 + 0.04 * wave;
+              break;
+          }
+        }
+
+        const lerpAlpha = 0.18;
+        body.position.y += (targetPosY - body.position.y) * lerpAlpha;
+        body.position.z += (targetPosZ - body.position.z) * lerpAlpha;
+        body.rotation.x += (targetRotX - body.rotation.x) * lerpAlpha;
+        body.rotation.z += (targetRotZ - body.rotation.z) * lerpAlpha;
+        body.scale.x += (targetScaleX - body.scale.x) * lerpAlpha;
+        body.scale.y += (targetScaleY - body.scale.y) * lerpAlpha;
+        body.scale.z += (targetScaleZ - body.scale.z) * lerpAlpha;
+
+        const ringSpeed = cfg.isExercising && !cfg.isPaused ? 1.5 : 0.8;
+        auraRing.rotation.z = t * ringSpeed;
         particlesGroup.rotation.y = -t * 0.65;
         particlesGroup.position.y = Math.sin(t * 1.6) * 0.03;
 
@@ -710,7 +897,13 @@ export const Model3DViewer: React.FC<Props> = ({ character }) => {
 
   return (
     <View style={styles.root}>
-      <View style={styles.viewport} {...pan.panHandlers}>
+      <View
+        style={[
+          styles.viewport,
+          viewportHeight ? { height: viewportHeight } : null,
+        ]}
+        {...pan.panHandlers}
+      >
         {!glError ? (
           <GLSafeBoundary key={character.id} fallback={portraitFallback}>
             <GLView

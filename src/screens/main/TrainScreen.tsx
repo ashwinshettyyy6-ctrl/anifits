@@ -65,14 +65,15 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
   );
 
   const handleStartTraining = (item?: PlanExercise) => {
-    const chosen = item || allExercises[0];
-    const rest = chosen ? getExerciseRestInfo(chosen) : { seconds: 90 };
+    const queue = item ? [item] : allExercises;
+    const title = item ? item.name : activeDay.splitTitle;
     if (navigation?.navigate) {
-      navigation.navigate('Camera', {
-        exerciseName: chosen?.name || 'Push-up',
-        targetReps: chosen?.reps || 12,
-        totalSets: chosen?.sets || 3,
-        restDurationSeconds: rest.seconds,
+      navigation.navigate('WorkoutSession', {
+        characterId: character.id,
+        exercises: queue,
+        splitTitle: title,
+        initialExerciseIndex: 0,
+        defaultTempo: 'normal',
       });
     }
   };
