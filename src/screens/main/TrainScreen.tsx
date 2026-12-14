@@ -22,6 +22,15 @@ import {
 import { useOnboarding } from '../../contexts/OnboardingContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAgeBand } from '../../services/ageService';
+import {
+  BOSSES,
+  BossDefinition,
+  BossDifficulty,
+  buildBossExercises,
+  getWeeklyBoss,
+} from '../../constants/bosses';
+import { useBossState } from '../../services/bossService';
+import { getLevelProgress } from '../../services/progressionService';
 import Model3DViewer from '../../components/Model3DViewer';
 import WorkoutStreakGraph from '../../components/WorkoutStreakGraph';
 
@@ -54,6 +63,42 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
 
   const [track, setTrack] = useState<TrainingTrack>('home');
   const { isMinor } = useAgeBand();
+  const { defeatedThisWeek } = useBossState();
+  const userLevel = getLevelProgress(profile?.total_xp ?? 0).level;
+  const weeklyBoss = useMemo(() => getWeeklyBoss(userLevel), [userLevel]);
+  const [selectedBossId, setSelectedBossId] = useState<string>(weeklyBoss.id);
+  const activeBoss = useMemo(
+    () => BOSSES.find((b) => b.id === selectedBossId) || weeklyBoss,
+    [selectedBossId, weeklyBoss]
+  );
+  const [bossMode, setBossMode] = useState<BossDifficulty>(() =>
+    streakData.totalWorkouts < 5 ? 'easy' : 'standard'
+  );
+  const bossSetup = useMemo(
+    () => buildBossExercises(activeBoss, bossMode),
+    [activeBoss, bossMode]
+  );
+
+  const handleStartBoss = (boss: BossDefinition = activeBoss) => {
+    const setup = buildBossExercises(boss, bossMode);
+    if (navigation?.navigate) {
+      navigation.navigate('WorkoutSession', {
+        characterId: character.id,
+        exercises: setup.exercises,
+        splitTitle: boss.name,
+        initialExerciseIndex: 0,
+        defaultTempo: 'normal',
+        boss: {
+          id: boss.id,
+          name: boss.name,
+          emoji: boss.emoji,
+          accent: boss.accent,
+          totalHp: setup.totalHp,
+          mode: bossMode,
+        },
+      });
+    }
+  };
   const effectiveTrack: TrainingTrack = isMinor ? 'home' : track;
   const todaySplitIdx = useMemo(() => getTodaySplitIndex(), [todayKey]);
 
@@ -106,6 +151,74 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* This Week's Boss Challenge Card */}
+        <View style={styles.bossCard}>
+          <View style={styles.bossTopRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.bossKicker}>THIS WEEK'S BOSS</Text>
+              <Text style={styles.bossTitle}>
+                {activeBoss.emoji} {activeBoss.name}
+                {activeBoss.id === weeklyBoss.id ? ' · Weekly' : ''}
+              </Text>
+              <Text style={styles.bossMeta}>
+                {bossSetup.totalHp} HP · {activeBoss.steps.length} moves
+                {defeatedThisWeek.includes(activeBoss.id) ? ' · Defeated this week' : ''}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.bossStartBtn}
+              onPress={() => handleStartBoss(activeBoss)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.bossStartText}>Start</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.bossModeRow}>
+            {(['easy', 'standard'] as BossDifficulty[]).map((m) => (
+              <TouchableOpacity
+                key={m}
+                style={[styles.bossModePill, bossMode === m && styles.bossModePillActive]}
+                onPress={() => setBossMode(m)}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.bossModeText,
+                    bossMode === m && styles.bossModeTextActive,
+                  ]}
+                >
+                  {m === 'easy' ? 'Easy' : 'Standard'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <View style={styles.bossRosterRow}>
+            {BOSSES.map((b) => {
+              const unlocked = userLevel >= b.unlockLevel;
+              const selected = b.id === activeBoss.id;
+              return (
+                <TouchableOpacity
+                  key={b.id}
+                  disabled={!unlocked}
+                  onPress={() => setSelectedBossId(b.id)}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.bossChip,
+                    selected && styles.bossChipActive,
+                    !unlocked && styles.bossChipLocked,
+                  ]}
+                >
+                  <Text style={styles.bossChipText}>
+                    {b.emoji} {unlocked ? b.name : `Unlocks at level ${b.unlockLevel}`}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
         <Model3DViewer character={character} />
 
         <View style={styles.detailCard}>
@@ -264,6 +377,101 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 40,
+  },
+  bossCard: {
+    marginHorizontal: 16,
+    marginBottom: 14,
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 16,
+  },
+  bossTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 12,
+  },
+  bossKicker: {
+    color: COLORS.accent,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+    marginBottom: 2,
+  },
+  bossTitle: {
+    color: COLORS.text,
+    fontSize: 18,
+    fontWeight: '900',
+    marginBottom: 2,
+  },
+  bossMeta: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+  },
+  bossStartBtn: {
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  bossStartText: {
+    color: '#000000',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  bossModeRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+  },
+  bossModePill: {
+    flex: 1,
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingVertical: 7,
+    alignItems: 'center',
+  },
+  bossModePillActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  bossModeText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  bossModeTextActive: {
+    color: '#000000',
+    fontWeight: '800',
+  },
+  bossRosterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  bossChip: {
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  bossChipActive: {
+    borderColor: COLORS.accent,
+    backgroundColor: '#261208',
+  },
+  bossChipLocked: {
+    opacity: 0.5,
+  },
+  bossChipText: {
+    color: COLORS.text,
+    fontSize: 11,
+    fontWeight: '700',
   },
   detailCard: {
     backgroundColor: COLORS.surface,

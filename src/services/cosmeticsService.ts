@@ -10,8 +10,20 @@ import {
   EmoteUnlock,
   TitleUnlock,
 } from '../constants/unlocks';
+import { BOSSES } from '../constants/bosses';
 
 export const COSMETICS_STORAGE_KEY = 'anifit.cosmetics.v1';
+
+export function getAllAvailableTitles(earnedBossTitleIds: string[] = []): TitleUnlock[] {
+  const bossTitles: TitleUnlock[] = BOSSES.filter((b) =>
+    earnedBossTitleIds.includes(`${b.id}-slayer`)
+  ).map((b) => ({
+    id: `${b.id}-slayer`,
+    name: `${b.name} Slayer`,
+    unlockLevel: 1,
+  }));
+  return [...TITLES, ...bossTitles];
+}
 
 export interface EquippedCosmetics {
   auraId: string;
@@ -69,18 +81,23 @@ export async function setEquippedCosmetics(
   return next;
 }
 
-export function resolveCosmeticsForLevel(equipped: EquippedCosmetics, level: number): {
+export function resolveCosmeticsForLevel(
+  equipped: EquippedCosmetics,
+  level: number,
+  earnedBossTitleIds: string[] = []
+): {
   aura: AuraUnlock;
   arena: ArenaUnlock;
   emote: EmoteUnlock;
   title: TitleUnlock;
 } {
   const safeLvl = Math.max(1, Math.floor(level || 1));
+  const allTitles = getAllAvailableTitles(earnedBossTitleIds);
 
   const auraFound = AURAS.find((a) => a.id === equipped.auraId && a.unlockLevel <= safeLvl);
   const arenaFound = ARENAS.find((a) => a.id === equipped.arenaId && a.unlockLevel <= safeLvl);
   const emoteFound = EMOTES.find((e) => e.id === equipped.emoteId && e.unlockLevel <= safeLvl);
-  const titleFound = TITLES.find((t) => t.id === equipped.titleId && t.unlockLevel <= safeLvl);
+  const titleFound = allTitles.find((t) => t.id === equipped.titleId && t.unlockLevel <= safeLvl);
 
   return {
     aura: auraFound ?? AURAS[0],
@@ -90,7 +107,7 @@ export function resolveCosmeticsForLevel(equipped: EquippedCosmetics, level: num
   };
 }
 
-export function useCosmetics(level: number) {
+export function useCosmetics(level: number, earnedBossTitleIds: string[] = []) {
   const [equipped, setEquippedState] = useState<EquippedCosmetics>(DEFAULT_EQUIPPED);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -119,8 +136,8 @@ export function useCosmetics(level: number) {
   }, []);
 
   const resolved = useMemo(
-    () => resolveCosmeticsForLevel(equipped, level),
-    [equipped, level]
+    () => resolveCosmeticsForLevel(equipped, level, earnedBossTitleIds),
+    [equipped, level, earnedBossTitleIds]
   );
 
   return {

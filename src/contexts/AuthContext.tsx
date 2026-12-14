@@ -29,6 +29,8 @@ import {
   getLevelProgress,
 } from '../services/progressionService';
 import { getAgeBand } from '../services/ageService';
+import { BossDefinition } from '../constants/bosses';
+import { recordBossVictory } from '../services/bossService';
 
 export interface CompleteWorkoutOptions {
   exercisesCompleted?: number;
@@ -53,6 +55,17 @@ export interface RecoveryCheckInResult {
   totalXp: number;
   currentLevel: number;
   leveledUp: boolean;
+  persistenceFailed: boolean;
+}
+
+export interface BossChallengeResult {
+  alreadyRewardedThisWeek: boolean;
+  bonusXp: number;
+  xpCapped: boolean;
+  totalXp: number;
+  currentLevel: number;
+  leveledUp: boolean;
+  titleUnlocked?: string;
   persistenceFailed: boolean;
 }
 
@@ -83,6 +96,7 @@ export interface AuthContextType {
     options?: CompleteWorkoutOptions
   ) => Promise<WorkoutCompletionResult>;
   completeRecoveryCheckIn: () => Promise<RecoveryCheckInResult>;
+  completeBossChallenge: (boss: BossDefinition) => Promise<BossChallengeResult>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -869,6 +883,50 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [user, updateProfile]);
 
+  // Award boss victory bonus XP (+100 subject to daily cap) and title once per boss per ISO week
+  const completeBossChallenge = useCallback(
+    async (boss: BossDefinition): Promise<BossChallengeResult> => {
+      const currentProfile = profileRef.current;
+      const existingXp = Math.max(0, currentProfile?.total_xp ?? 0);
+      const existingLevel = getLevelProgress(existingXp).level;
+
+      const ageBand = await getAgeBand();
+      const isMinor = ageBand === 'under13' || ageBand === 'teen';
+      const victory = await recordBossVictory(boss, isMinor, todayKey);
+
+      const nextTotalXp = existingXp + victory.awardedXp;
+      const nextLevel = getLevelProgress(nextTotalXp).level;
+      const leveledUp = nextLevel > existingLevel;
+
+      let persistenceFailed = false;
+      if (victory.awardedXp > 0) {
+        if (user) {
+          const res = await updateProfile({
+            total_xp: nextTotalXp,
+            current_level: nextLevel,
+          });
+          if (res.error) {
+            persistenceFailed = true;
+          }
+        } else {
+          persistenceFailed = true;
+        }
+      }
+
+      return {
+        alreadyRewardedThisWeek: victory.alreadyRewardedThisWeek,
+        bonusXp: persistenceFailed ? 0 : victory.awardedXp,
+        xpCapped: persistenceFailed ? false : victory.xpCapped,
+        totalXp: persistenceFailed ? existingXp : nextTotalXp,
+        currentLevel: persistenceFailed ? existingLevel : nextLevel,
+        leveledUp: persistenceFailed ? false : leveledUp,
+        titleUnlocked: victory.titleUnlocked,
+        persistenceFailed,
+      };
+    },
+    [user, todayKey, updateProfile]
+  );
+
   const value: AuthContextType = {
     user,
     session,
@@ -884,6 +942,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     updateProfile,
     completeWorkoutSession,
     completeRecoveryCheckIn,
+    completeBossChallenge,
     refreshProfile,
   };
 

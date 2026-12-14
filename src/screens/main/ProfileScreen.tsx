@@ -22,8 +22,9 @@ import {
 } from '../../constants/characters';
 import { formatReadableDate, parseLocalDateKey } from '../../services/streakService';
 import { getLevelProgress } from '../../services/progressionService';
-import { AURAS, ARENAS, EMOTES, TITLES } from '../../constants/unlocks';
-import { useCosmetics } from '../../services/cosmeticsService';
+import { AURAS, ARENAS, EMOTES } from '../../constants/unlocks';
+import { getAllAvailableTitles, useCosmetics } from '../../services/cosmeticsService';
+import { useBossState } from '../../services/bossService';
 import XPCard from '../../components/XPCard';
 import LegalPolicyModal from '../../components/LegalPolicyModal';
 import { PolicyKey } from '../../constants/legalPolicies';
@@ -61,7 +62,8 @@ export const ProfileScreen: React.FC = () => {
   const currentLevel = profile?.current_level && profile.current_level > 0
     ? Math.max(profile.current_level, levelProgress.level)
     : levelProgress.level;
-  const { resolved: cosmetics, equipCosmetic } = useCosmetics(currentLevel);
+  const { earnedTitles: earnedBossTitleIds } = useBossState();
+  const { resolved: cosmetics, equipCosmetic } = useCosmetics(currentLevel, earnedBossTitleIds);
 
   const filteredCharacters = ALL_CHARACTERS.filter((c) => {
     if (filter === 'Male') return c.gender === 'male';
@@ -218,7 +220,7 @@ export const ProfileScreen: React.FC = () => {
                   isEquipped: cosmetics.emote.id === item.id,
                   onEquip: () => equipCosmetic({ emoteId: item.id }),
                 }))
-              : TITLES.map((item) => ({
+              : getAllAvailableTitles(earnedBossTitleIds).map((item) => ({
                   id: item.id,
                   name: item.name,
                   unlockLevel: item.unlockLevel,

@@ -10,10 +10,11 @@ import HomeScreen from '../screens/main/HomeScreen';
 import TrainScreen from '../screens/main/TrainScreen';
 import CalorieTrackerScreen from '../screens/main/CalorieTrackerScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
-import TempoWorkoutScreen, { TempoOption } from '../screens/workout/TempoWorkoutScreen';
+import TempoWorkoutScreen, { TempoOption, BossSessionConfig } from '../screens/workout/TempoWorkoutScreen';
 import RecoveryCheckInScreen from '../screens/workout/RecoveryCheckInScreen';
-import CompletionScreen from '../screens/workout/CompletionScreen';
+import CompletionScreen, { BossCompletionResult } from '../screens/workout/CompletionScreen';
 import { PlanExercise } from '../constants/trainingPlans';
+import { getBossById } from '../constants/bosses';
 import { useAuth } from '../contexts/AuthContext';
 import { useAgeBand } from '../services/ageService';
 import { DEFAULT_CHARACTER_ID, getCharacterById, getDefaultCharacter } from '../constants/characters';
@@ -42,6 +43,7 @@ export type MainStackParamList = {
     splitTitle?: string;
     initialExerciseIndex?: number;
     defaultTempo?: TempoOption;
+    boss?: BossSessionConfig;
     workoutId?: string;
   } | undefined;
   Completion: {
@@ -63,6 +65,7 @@ export type MainStackParamList = {
     currentLevel?: number;
     leveledUp?: boolean;
     xpPersistenceFailed?: boolean;
+    bossResult?: BossCompletionResult;
   } | undefined;
   RecoveryCheckIn: undefined;
 };
@@ -202,7 +205,7 @@ export const BottomTabNavigator: React.FC = () => {
 
 // Tempo workout session modal wrapper
 const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
-  const { profile, completeWorkoutSession } = useAuth();
+  const { profile, completeWorkoutSession, completeBossChallenge } = useAuth();
   const params = route.params || {};
   const charId = params.characterId || profile?.selected_character_id || DEFAULT_CHARACTER_ID;
   const sessionIdRef = useRef<string>(`ws_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
@@ -215,6 +218,7 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
       splitTitle={params.splitTitle}
       initialExerciseIndex={params.initialExerciseIndex}
       defaultTempo={params.defaultTempo}
+      boss={params.boss}
       onBack={() => navigation.goBack()}
       onComplete={async (summary) => {
         if (submittedRef.current) return;
@@ -229,6 +233,42 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
           completedSets: summary.totalSets,
           sessionId: sessionIdRef.current,
         });
+
+        let finalXpEarned = completionResult.xpEarned;
+        let finalXpCapped = completionResult.xpCapped;
+        let finalTotalXp = completionResult.totalXp;
+        let finalLevel = completionResult.currentLevel;
+        let finalLeveledUp = completionResult.leveledUp;
+        let finalPersistenceFailed = completionResult.persistenceFailed;
+        let bossResult: BossCompletionResult | undefined;
+
+        if (params.boss) {
+          const bossDef = getBossById(params.boss.id);
+          if (summary.bossDefeated && bossDef) {
+            const bossRes = await completeBossChallenge(bossDef);
+            finalXpEarned += bossRes.bonusXp;
+            finalXpCapped = finalXpCapped || bossRes.xpCapped;
+            finalTotalXp = bossRes.totalXp;
+            finalLevel = bossRes.currentLevel;
+            finalLeveledUp = finalLevel > completionResult.previousLevel;
+            finalPersistenceFailed = finalPersistenceFailed || bossRes.persistenceFailed;
+            bossResult = {
+              bossName: params.boss.name,
+              bossEmoji: params.boss.emoji,
+              defeated: true,
+              bonusXp: bossRes.bonusXp,
+              titleUnlocked: bossRes.titleUnlocked,
+            };
+          } else {
+            bossResult = {
+              bossName: params.boss.name,
+              bossEmoji: params.boss.emoji,
+              defeated: false,
+              bonusXp: 0,
+            };
+          }
+        }
+
         const activeCharacter = getCharacterById(charId) || getDefaultCharacter();
 
         navigation.navigate('Completion', {
@@ -243,13 +283,14 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
           totalWorkouts: completionResult.totalWorkouts,
           characterEmoji: activeCharacter.silhouetteEmoji,
           characterName: activeCharacter.name,
-          xpEarned: completionResult.xpEarned,
-          xpCapped: completionResult.xpCapped,
-          totalXp: completionResult.totalXp,
+          xpEarned: finalXpEarned,
+          xpCapped: finalXpCapped,
+          totalXp: finalTotalXp,
           previousLevel: completionResult.previousLevel,
-          currentLevel: completionResult.currentLevel,
-          leveledUp: completionResult.leveledUp,
-          xpPersistenceFailed: completionResult.persistenceFailed,
+          currentLevel: finalLevel,
+          leveledUp: finalLeveledUp,
+          xpPersistenceFailed: finalPersistenceFailed,
+          bossResult,
         });
       }}
     />

@@ -15,6 +15,8 @@ import * as Haptics from 'expo-haptics';
 import { ALL_CHARACTERS, DEFAULT_CHARACTER_ID, getCharacterById } from '../../constants/characters';
 import { PlanExercise, getExerciseRestInfo } from '../../constants/trainingPlans';
 import Model3DViewer from '../../components/Model3DViewer';
+import ProgressBar from '../../components/ProgressBar';
+import { BossDifficulty } from '../../constants/bosses';
 import { useAuth } from '../../contexts/AuthContext';
 import { getLevelProgress } from '../../services/progressionService';
 import { useCosmetics } from '../../services/cosmeticsService';
@@ -60,6 +62,16 @@ export interface TempoWorkoutSummary {
   totalReps: number;
   totalSets: number;
   durationSeconds: number;
+  bossDefeated?: boolean;
+}
+
+export interface BossSessionConfig {
+  id: string;
+  name: string;
+  emoji: string;
+  accent: string;
+  totalHp: number;
+  mode: BossDifficulty;
 }
 
 export interface TempoWorkoutScreenProps {
@@ -68,6 +80,7 @@ export interface TempoWorkoutScreenProps {
   splitTitle?: string;
   initialExerciseIndex?: number;
   defaultTempo?: TempoOption;
+  boss?: BossSessionConfig;
   onBack?: () => void;
   onComplete?: (summary: TempoWorkoutSummary) => void;
 }
@@ -107,6 +120,9 @@ function getExerciseInstruction(ex: PlanExercise, isHold: boolean): string {
   if (isHold) {
     return 'Brace your core, keep steady breathing, and hold the position until the timer reaches zero.';
   }
+  if (n.includes('knee push-up') || n.includes('knee pushup')) {
+    return 'Keep your knees grounded and torso straight, lower your chest with control, and press smoothly back up.';
+  }
   if (n.includes('push-up') || n.includes('pushup') || n.includes('dip')) {
     return 'Lower with control on the descent, pause briefly at the bottom, and drive smoothly back up.';
   }
@@ -128,6 +144,7 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
   splitTitle,
   initialExerciseIndex = 0,
   defaultTempo = 'normal',
+  boss,
   onBack,
   onComplete,
 }) => {
@@ -190,6 +207,8 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
   const completedSetsRef = useRef<number>(0);
   const exercisesCompletedRef = useRef<number>(0);
   const completedEmittedRef = useRef<boolean>(false);
+  const damageCommittedRef = useRef<number>(0);
+  const [bossDamage, setBossDamage] = useState<number>(0);
 
   // Deterministic animation phase shared with Model3DViewer without React re-renders
   const animationPhaseRef = useRef<number>(0);
@@ -237,6 +256,7 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
       totalReps: totalRepsRef.current,
       totalSets: completedSetsRef.current,
       durationSeconds: elapsedSeconds,
+      bossDefeated: Boolean(boss && exercisesCompletedRef.current >= safeQueue.length && safeQueue.length > 0),
     };
     setTimeout(() => {
       onComplete?.(payload);
@@ -281,6 +301,13 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
 
   const handleSetComplete = useCallback(() => {
     completedSetsRef.current += 1;
+    if (boss) {
+      damageCommittedRef.current = Math.min(
+        boss.totalHp,
+        damageCommittedRef.current + targetReps
+      );
+      setBossDamage(damageCommittedRef.current);
+    }
     if (currentSet < totalSets) {
       setRestRemaining(restSecondsForExercise);
       setCueLabel('REST');
@@ -289,7 +316,7 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
     } else {
       advanceToNextExercise(true);
     }
-  }, [currentSet, totalSets, restSecondsForExercise, triggerHaptic, advanceToNextExercise]);
+  }, [boss, targetReps, currentSet, totalSets, restSecondsForExercise, triggerHaptic, advanceToNextExercise]);
 
   const handleSetCompleteRef = useRef(handleSetComplete);
   handleSetCompleteRef.current = handleSetComplete;
@@ -368,6 +395,7 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
 
     let rafId: number | null = null;
     let lastMs = Date.now();
+    let lastHpSyncMs = lastMs;
     let localReps = currentReps;
     let lastHoldSec = Math.floor(holdAccumRef.current);
     let lastCue = '';
@@ -392,6 +420,14 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
             return;
           }
         }
+        if (boss && now - lastHpSyncMs >= 80) {
+          lastHpSyncMs = now;
+          const live = Math.min(
+            boss.totalHp,
+            damageCommittedRef.current + Math.min(targetReps, holdAccumRef.current)
+          );
+          setBossDamage(live);
+        }
       } else {
         const nextPhase = animationPhaseRef.current + dtSec / tempoSeconds;
         if (nextPhase >= 1) {
@@ -412,6 +448,15 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
           }
         } else {
           animationPhaseRef.current = nextPhase;
+        }
+
+        if (boss && now - lastHpSyncMs >= 80) {
+          lastHpSyncMs = now;
+          const live = Math.min(
+            boss.totalHp,
+            damageCommittedRef.current + localReps + animationPhaseRef.current
+          );
+          setBossDamage(live);
         }
 
         const p = animationPhaseRef.current;
@@ -472,6 +517,9 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
 
   const handleSkipSet = () => {
     triggerHaptic('click');
+    if (boss) {
+      setBossDamage(damageCommittedRef.current);
+    }
     if (currentSet < totalSets) {
       setRestRemaining(restSecondsForExercise);
       setCueLabel('REST');
@@ -483,6 +531,9 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
 
   const handleSkipExercise = () => {
     triggerHaptic('click');
+    if (boss) {
+      setBossDamage(damageCommittedRef.current);
+    }
     advanceToNextExercise(false);
   };
 
@@ -553,6 +604,26 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {boss && (
+          <View style={styles.bossCard}>
+            <View style={styles.bossHeaderRow}>
+              <Text style={styles.bossNameText}>
+                {boss.emoji} {boss.name}
+              </Text>
+              <Text style={styles.bossHpText}>
+                {Math.max(0, Math.ceil(boss.totalHp - bossDamage))} / {boss.totalHp} HP
+              </Text>
+            </View>
+            <ProgressBar
+              progress={Math.max(0, (boss.totalHp - bossDamage) / Math.max(1, boss.totalHp))}
+              color={boss.accent}
+              height={8}
+              trackColor="#0A0A0C"
+              animated={false}
+            />
+          </View>
+        )}
+
         {/* 3D Character Stage (stays mounted across exercise switches) */}
         <View style={styles.stageWrap}>
           <Model3DViewer
@@ -843,6 +914,32 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 32,
+  },
+  bossCard: {
+    marginHorizontal: 16,
+    marginBottom: 10,
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 12,
+  },
+  bossHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  bossNameText: {
+    color: COLORS.text,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  bossHpText: {
+    color: COLORS.accent,
+    fontSize: 12,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   stageWrap: {
     position: 'relative',
