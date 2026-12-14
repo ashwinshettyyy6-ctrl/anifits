@@ -87,7 +87,7 @@ export const TransformationPlanScreen: React.FC<TransformationPlanScreenProps> =
         <View style={styles.titleSection}>
           <Text style={styles.title}>12-Week Plan</Text>
           <Text style={styles.subtitle}>
-            Built for {character.name}'s physique.
+            Built around {character.name}'s training style.
           </Text>
         </View>
 

@@ -3,6 +3,7 @@ import { View, StyleSheet, ActivityIndicator, StatusBar } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../contexts/AuthContext';
 import { OnboardingProvider } from '../contexts/OnboardingContext';
+import { useAgeBand } from '../services/ageService';
 
 // Auth screens
 import LoginScreen from '../screens/auth/LoginScreen';
@@ -10,6 +11,7 @@ import SignUpScreen from '../screens/auth/SignUpScreen';
 
 // Onboarding screens
 import GenderSelectScreen from '../screens/onboarding/GenderSelectScreen';
+import AgeSelectScreen from '../screens/onboarding/AgeSelectScreen';
 import CharacterSelectScreen from '../screens/onboarding/CharacterSelectScreen';
 import PhotoUploadScreen from '../screens/onboarding/PhotoUploadScreen';
 import TransformationPlanScreen from '../screens/onboarding/TransformationPlanScreen';
@@ -26,6 +28,7 @@ export type AuthStackParamList = {
 // Type definitions for Onboarding stack routes
 export type OnboardingStackParamList = {
   GenderSelect: undefined;
+  AgeSelect: undefined;
   CharacterSelect: undefined;
   PhotoUpload: undefined;
   TransformationPlan: undefined;
@@ -78,6 +81,11 @@ export const OnboardingNavigator: React.FC = () => {
           options={{ gestureEnabled: false, headerShown: false }}
         />
         <OnboardingStack.Screen
+          name="AgeSelect"
+          component={AgeSelectScreen}
+          options={{ gestureEnabled: false, headerShown: false }}
+        />
+        <OnboardingStack.Screen
           name="CharacterSelect"
           component={CharacterSelectScreen}
           options={{ gestureEnabled: false, headerShown: false }}
@@ -107,8 +115,9 @@ export const OnboardingNavigator: React.FC = () => {
  */
 export const RootNavigator: React.FC = () => {
   const { user, profile, loading } = useAuth();
+  const { ageBand, loading: ageLoading } = useAgeBand();
 
-  if (loading) {
+  if (loading || ageLoading) {
     return (
       <View style={styles.loadingContainer}>
         <StatusBar barStyle="light-content" />
@@ -127,7 +136,12 @@ export const RootNavigator: React.FC = () => {
     return <OnboardingNavigator />;
   }
 
-  // 3. Authenticated and completed onboarding: Main Tabs (wrapped in OnboardingProvider so screens can read saved character)
+  // 3. Returning user or guest without stored age band: full-screen age gate before tabs
+  if (!ageBand || ageBand === 'under13') {
+    return <AgeSelectScreen />;
+  }
+
+  // 4. Authenticated, onboarded, and age-verified: Main Tabs
   return (
     <OnboardingProvider>
       <TabNavigator />

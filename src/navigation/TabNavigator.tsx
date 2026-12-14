@@ -14,6 +14,7 @@ import TempoWorkoutScreen, { TempoOption } from '../screens/workout/TempoWorkout
 import CompletionScreen from '../screens/workout/CompletionScreen';
 import { PlanExercise } from '../constants/trainingPlans';
 import { useAuth } from '../contexts/AuthContext';
+import { useAgeBand } from '../services/ageService';
 import { DEFAULT_CHARACTER_ID, getCharacterById, getDefaultCharacter } from '../constants/characters';
 
 const TAB_COLORS = {
@@ -133,6 +134,7 @@ const TabVectorIcon: React.FC<TabIconProps> = ({ name, focused }) => {
 export const BottomTabNavigator: React.FC = () => {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 20 : 12);
+  const { isMinor } = useAgeBand();
 
   return (
     <Tab.Navigator
@@ -170,15 +172,17 @@ export const BottomTabNavigator: React.FC = () => {
           ),
         }}
       />
-      <Tab.Screen
-        name="Calories"
-        component={CalorieTrackerScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabVectorIcon name="Calories" focused={focused} />
-          ),
-        }}
-      />
+      {!isMinor && (
+        <Tab.Screen
+          name="Calories"
+          component={CalorieTrackerScreen}
+          options={{
+            tabBarIcon: ({ focused }) => (
+              <TabVectorIcon name="Calories" focused={focused} />
+            ),
+          }}
+        />
+      )}
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}

@@ -50,7 +50,7 @@ export const GenderSelectScreen: React.FC<GenderSelectScreenProps> = ({ navigati
   const handleContinue = () => {
     if (context?.setGender) context.setGender(selectedGender);
     if (context?.nextStep) context.nextStep();
-    if (navigation?.navigate) navigation.navigate('CharacterSelect');
+    if (navigation?.navigate) navigation.navigate('AgeSelect');
   };
 
   return (

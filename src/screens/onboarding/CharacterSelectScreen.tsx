@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import characters, { Character, getCharacterImageSource } from '../../constants/characters';
 import OnboardingContext, { useOnboarding } from '../../contexts/OnboardingContext';
+import { useAgeBand } from '../../services/ageService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = SCREEN_WIDTH * 0.84;
@@ -44,6 +45,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({ na
   const onboardingContext = useContext(OnboardingContext);
   const contextHook = useOnboarding ? useOnboarding() : undefined;
   const context = onboardingContext || contextHook;
+  const { isMinor } = useAgeBand();
 
   const userGender = context?.data?.gender === 'female' ? 'female' : 'male';
 
@@ -69,6 +71,9 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({ na
   const handleSelectCharacter = (char: Character) => {
     if (context?.setCharacter) {
       context.setCharacter(char.id);
+    }
+    if (isMinor && context?.skipPhoto) {
+      context.skipPhoto();
     }
     if (context?.nextStep) context.nextStep();
     if (navigation?.navigate) {
@@ -170,7 +175,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({ na
         <View style={styles.titleSection}>
           <Text style={styles.mainTitle}>Pick Your Hero</Text>
           <Text style={styles.subTitle}>
-            {activeIndex + 1} / {characterList.length} · Train for this physique
+            {activeIndex + 1} / {characterList.length} · Train like this character
           </Text>
         </View>
 

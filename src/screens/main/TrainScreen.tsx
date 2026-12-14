@@ -21,6 +21,7 @@ import {
 } from '../../constants/trainingPlans';
 import { useOnboarding } from '../../contexts/OnboardingContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { useAgeBand } from '../../services/ageService';
 import Model3DViewer from '../../components/Model3DViewer';
 import WorkoutStreakGraph from '../../components/WorkoutStreakGraph';
 
@@ -52,6 +53,8 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
   const plan = useMemo(() => getTrainingPlan(character.id), [character.id]);
 
   const [track, setTrack] = useState<TrainingTrack>('home');
+  const { isMinor } = useAgeBand();
+  const effectiveTrack: TrainingTrack = isMinor ? 'home' : track;
   const todaySplitIdx = useMemo(() => getTodaySplitIndex(), [todayKey]);
 
   const activeDay = useMemo(
@@ -60,8 +63,8 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
   );
 
   const allExercises = useMemo(
-    () => getSplitDayExercises(plan, todaySplitIdx, track),
-    [plan, todaySplitIdx, track]
+    () => getSplitDayExercises(plan, todaySplitIdx, effectiveTrack),
+    [plan, todaySplitIdx, effectiveTrack]
   );
 
   const handleStartTraining = (item?: PlanExercise) => {
@@ -95,7 +98,7 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
         >
           <Text style={styles.headerButtonText}>‹</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Physique Training</Text>
+        <Text style={styles.headerTitle}>Character Training</Text>
         <View style={{ width: 38 }} />
       </View>
 
@@ -115,21 +118,29 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
             </View>
           </View>
 
-          {/* Home / Gym Track Switch */}
-          <View style={styles.trackRow}>
-            {(['home', 'gym'] as TrainingTrack[]).map((t) => (
-              <TouchableOpacity
-                key={t}
-                style={[styles.trackPill, track === t && styles.trackPillActive]}
-                onPress={() => setTrack(t)}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.trackPillText, track === t && styles.trackPillTextActive]}>
-                  {t === 'home' ? 'Home' : 'Gym'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          {/* Home / Gym Track Switch (hidden for minors; home-only) */}
+          {!isMinor ? (
+            <View style={styles.trackRow}>
+              {(['home', 'gym'] as TrainingTrack[]).map((t) => (
+                <TouchableOpacity
+                  key={t}
+                  style={[styles.trackPill, track === t && styles.trackPillActive]}
+                  onPress={() => setTrack(t)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.trackPillText, track === t && styles.trackPillTextActive]}>
+                    {t === 'home' ? 'Home' : 'Gym'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.minorSafetyBanner}>
+              <Text style={styles.minorSafetyText}>
+                Train with a parent or coach nearby for new or hard moves. Stop if something hurts.
+              </Text>
+            </View>
+          )}
 
           {/* Today's Automatic Split Exercises */}
           <Text style={styles.exercisesHeading}>
@@ -306,6 +317,20 @@ const styles = StyleSheet.create({
   trackPillTextActive: {
     color: '#000000',
     fontWeight: '800',
+  },
+  minorSafetyBanner: {
+    backgroundColor: '#101014',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 12,
+  },
+  minorSafetyText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    lineHeight: 17,
   },
   restBanner: {
     backgroundColor: '#101014',

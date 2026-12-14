@@ -1,4 +1,4 @@
-import React, { useState, useContext, useRef } from 'react';
+import React, { useState, useContext, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import characters from '../../constants/characters';
 import OnboardingContext, { useOnboarding } from '../../contexts/OnboardingContext';
+import { useAgeBand } from '../../services/ageService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -42,6 +43,14 @@ export const PhotoUploadScreen: React.FC<PhotoUploadScreenProps> = ({ navigation
   const onboardingContext = useContext(OnboardingContext);
   const contextHook = useOnboarding ? useOnboarding() : undefined;
   const context = onboardingContext || contextHook;
+  const { isMinor } = useAgeBand();
+
+  useEffect(() => {
+    if (isMinor) {
+      if (context?.skipPhoto) context.skipPhoto();
+      if (navigation?.navigate) navigation.navigate('TransformationPlan');
+    }
+  }, [isMinor]);
 
   const initialPhoto =
     context?.data?.body_photo_url ||
@@ -86,7 +95,7 @@ export const PhotoUploadScreen: React.FC<PhotoUploadScreenProps> = ({ navigation
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Camera Required', 'We need camera permission to take your baseline scan.');
+        Alert.alert('Camera Required', 'We need camera permission to take your starting photo.');
         return;
       }
       const result = await ImagePicker.launchCameraAsync({

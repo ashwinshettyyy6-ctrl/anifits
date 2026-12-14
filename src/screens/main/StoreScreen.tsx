@@ -59,8 +59,8 @@ export const StoreScreen: React.FC = () => {
         {/* Top Header */}
         <View style={styles.topHeader}>
           <View>
-            <Text style={styles.headerTitle}>Physique Roster</Text>
-            <Text style={styles.headerSubtitle}>Pick any anime physique to train toward</Text>
+            <Text style={styles.headerTitle}>Character Roster</Text>
+            <Text style={styles.headerSubtitle}>Pick a character to train like</Text>
           </View>
           <View style={styles.xpBadge}>
             <Text style={styles.xpBadgeText}>{ALL_CHARACTERS.length} OPEN</Text>
