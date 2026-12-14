@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 import ProgressBar from '../../components/ProgressBar';
 import { getDefaultCharacter } from '../../constants/characters';
 import { getLevelProgress } from '../../services/progressionService';
+import { getNewUnlocksBetweenLevels } from '../../constants/unlocks';
 
 export interface CompletionScreenProps {
   /** Total character animation cycles / hold seconds during workout */
@@ -44,6 +45,8 @@ export interface CompletionScreenProps {
   xpCapped?: boolean;
   /** Cumulative XP after this session */
   totalXp?: number;
+  /** Level before this session */
+  previousLevel?: number;
   /** Current level after this session */
   currentLevel?: number;
   /** Whether the user reached a new level in this session */
@@ -69,6 +72,7 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
   xpEarned = 0,
   xpCapped = false,
   totalXp = 0,
+  previousLevel,
   currentLevel,
   leveledUp = false,
   xpPersistenceFailed = false,
@@ -76,6 +80,10 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
 }) => {
   const levelProgress = getLevelProgress(totalXp);
   const displayLevel = currentLevel ?? levelProgress.level;
+  const newUnlocks =
+    leveledUp && !xpPersistenceFailed
+      ? getNewUnlocksBetweenLevels(previousLevel ?? Math.max(1, displayLevel - 1), displayLevel)
+      : [];
   // Staggered Entrance Animations
   const burstScale = useRef(new Animated.Value(0)).current;
   const burstOpacity = useRef(new Animated.Value(0)).current;
@@ -352,6 +360,18 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
             </Text>
           )}
         </View>
+
+        {newUnlocks.length > 0 && (
+          <View style={styles.unlocksCard}>
+            <Text style={styles.unlocksTitle}>NEW UNLOCKS</Text>
+            {newUnlocks.map((u) => (
+              <View key={`${u.category}-${u.id}`} style={styles.unlockRow}>
+                <Text style={styles.unlockCategory}>{u.category.toUpperCase()}</Text>
+                <Text style={styles.unlockName}>{u.name}</Text>
+              </View>
+            ))}
+          </View>
+        )}
 
         {/* ======================================================== */}
         {/* BACK TO TRAINING BUTTON */}
@@ -637,6 +657,41 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     marginTop: 8,
+  },
+  unlocksCard: {
+    width: '100%',
+    backgroundColor: '#1E1C2B',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 94, 30, 0.35)',
+  },
+  unlocksTitle: {
+    color: '#FF5E1E',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+    marginBottom: 10,
+  },
+  unlockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
+  },
+  unlockCategory: {
+    color: 'rgba(255,255,255,0.55)',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  unlockName: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
   },
 
   // Level Up Celebration

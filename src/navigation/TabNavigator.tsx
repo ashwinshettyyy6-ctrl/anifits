@@ -59,6 +59,7 @@ export type MainStackParamList = {
     xpEarned?: number;
     xpCapped?: boolean;
     totalXp?: number;
+    previousLevel?: number;
     currentLevel?: number;
     leveledUp?: boolean;
     xpPersistenceFailed?: boolean;
@@ -245,6 +246,7 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
           xpEarned: completionResult.xpEarned,
           xpCapped: completionResult.xpCapped,
           totalXp: completionResult.totalXp,
+          previousLevel: completionResult.previousLevel,
           currentLevel: completionResult.currentLevel,
           leveledUp: completionResult.leveledUp,
           xpPersistenceFailed: completionResult.persistenceFailed,

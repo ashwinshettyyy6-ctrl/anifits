@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import * as Haptics from 'expo-haptics';
 import { Character, DEFAULT_CHARACTER_ID, getCharacterImageSource } from '../constants/characters';
 import { CHARACTER_MODELS } from '../constants/characterModels';
+import { AuraUnlock, ArenaUnlock, EmoteUnlock } from '../constants/unlocks';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const VIEWPORT_H = Math.min(340, Math.round(SCREEN_WIDTH * 0.84));
@@ -31,6 +32,7 @@ interface RenderablePart {
   idxBuffer: WebGLBuffer | null;
   count: number;
   indexed: boolean;
+  isAuraPart?: boolean;
 }
 
 interface UnpackedMeshV2 {
@@ -161,7 +163,8 @@ function addPrimitivePart(
   gl: ExpoWebGLRenderingContext,
   parts: RenderablePart[],
   pos?: [number, number, number],
-  rot?: [number, number, number]
+  rot?: [number, number, number],
+  isAuraPart: boolean = false
 ): THREE.Mesh {
   const mat = new THREE.MeshBasicMaterial();
   const mesh = new THREE.Mesh(geometry, mat);
@@ -210,6 +213,7 @@ function addPrimitivePart(
     idxBuffer,
     count,
     indexed,
+    isAuraPart,
   });
 
   return mesh;
@@ -343,7 +347,8 @@ function buildStageScene(gl: ExpoWebGLRenderingContext, accentHex: string) {
     gl,
     parts,
     [0, -1.41, 0],
-    [Math.PI / 2, 0, 0]
+    [Math.PI / 2, 0, 0],
+    true
   );
 
   // Orbiting Energy Particles
@@ -358,7 +363,9 @@ function buildStageScene(gl: ExpoWebGLRenderingContext, accentHex: string) {
       whiteTex,
       gl,
       parts,
-      [Math.cos(a) * radius, -0.95 + (i % 6) * 0.36, Math.sin(a) * radius]
+      [Math.cos(a) * radius, -0.95 + (i % 6) * 0.36, Math.sin(a) * radius],
+      undefined,
+      true
     );
   }
 
@@ -458,6 +465,14 @@ interface Props {
   animationPhaseRef?: React.MutableRefObject<number>;
   /** Optional viewport height override */
   viewportHeight?: number;
+  /** Optional unlocked aura cosmetic */
+  aura?: AuraUnlock;
+  /** Optional unlocked arena cosmetic */
+  arena?: ArenaUnlock;
+  /** Optional unlocked victory emote */
+  emote?: EmoteUnlock;
+  /** Incrementing trigger to play victory emote */
+  emoteTrigger?: number;
 }
 
 class GLSafeBoundary extends React.Component<
@@ -490,11 +505,46 @@ export const Model3DViewer: React.FC<Props> = ({
   tempoSeconds = 3,
   animationPhaseRef,
   viewportHeight,
+  aura,
+  arena,
+  emote,
+  emoteTrigger = 0,
 }) => {
   const accent = useMemo(
     () => character.accentColor ?? '#FF5E1E',
     [character.accentColor]
   );
+
+  const effectiveAuraHex = useMemo(() => {
+    if (!aura || aura.color === 'character') return accent;
+    return aura.color;
+  }, [aura, accent]);
+
+  const auraRgb = useMemo(
+    () => hexToRgbTuple(parseInt(effectiveAuraHex.replace('#', ''), 16)),
+    [effectiveAuraHex]
+  );
+
+  const arenaBgHex = arena?.backgroundColor ?? '#0A0A0C';
+  const arenaRgb = useMemo(
+    () => hexToRgbTuple(parseInt(arenaBgHex.replace('#', ''), 16)),
+    [arenaBgHex]
+  );
+
+  const cosmeticsRef = useRef({
+    auraRgb,
+    arenaRgb,
+    particleStyle: aura?.particleStyle ?? 'dots',
+    emoteId: emote?.id ?? 'flex',
+    emoteTrigger,
+  });
+  cosmeticsRef.current = {
+    auraRgb,
+    arenaRgb,
+    particleStyle: aura?.particleStyle ?? 'dots',
+    emoteId: emote?.id ?? 'flex',
+    emoteTrigger,
+  };
 
   const [meshLoaded, setMeshLoaded] = useState(false);
   const [glError, setGlError] = useState<string | null>(null);
@@ -709,11 +759,25 @@ export const Model3DViewer: React.FC<Props> = ({
         });
 
       const startMs = Date.now();
+      let lastSeenEmoteTrigger = cosmeticsRef.current.emoteTrigger;
+      let emoteStartMs: number | null = null;
 
       const renderLoop = () => {
         if (disposedRef.current) return;
         rafRef.current = requestAnimationFrame(renderLoop);
-        const t = (Date.now() - startMs) / 1000;
+        const nowMs = Date.now();
+        const t = (nowMs - startMs) / 1000;
+        const cos = cosmeticsRef.current;
+
+        if (cos.emoteTrigger !== lastSeenEmoteTrigger) {
+          lastSeenEmoteTrigger = cos.emoteTrigger;
+          if (cos.emoteTrigger > 0) {
+            emoteStartMs = nowMs;
+          }
+        }
+
+        gl.clearColor(cos.arenaRgb[0], cos.arenaRgb[1], cos.arenaRgb[2], 1.0);
+        gl.uniform3f(uRimColor, cos.auraRgb[0], cos.auraRgb[1], cos.auraRgb[2]);
 
         if (!isDraggingRef.current) {
           yawRef.current += 0.01;
@@ -726,12 +790,33 @@ export const Model3DViewer: React.FC<Props> = ({
         let targetPosY = Math.sin(t * 2.0) * 0.016;
         let targetPosZ = 0;
         let targetRotX = 0;
+        let targetRotY = 0;
         let targetRotZ = 0;
         let targetScaleX = 1;
         let targetScaleY = 1;
         let targetScaleZ = 1;
 
-        if (cfg.isExercising && !cfg.isPaused && cfg.movement !== 'idle') {
+        if (emoteStartMs !== null) {
+          const ep = (nowMs - emoteStartMs) / 1000;
+          if (ep >= 1.0) {
+            emoteStartMs = null;
+          } else {
+            const arc = Math.sin(ep * Math.PI);
+            if (cos.emoteId === 'spin') {
+              targetRotY = ep * Math.PI * 2;
+              targetPosY = arc * 0.22;
+            } else if (cos.emoteId === 'leap') {
+              targetPosY = arc * 0.45;
+              targetScaleY = 1 + arc * 0.08;
+            } else {
+              // 'flex'
+              targetRotX = -0.15 * arc;
+              targetScaleX = 1 + 0.09 * arc;
+              targetScaleY = 1 + 0.09 * arc;
+              targetScaleZ = 1 + 0.09 * arc;
+            }
+          }
+        } else if (cfg.isExercising && !cfg.isPaused && cfg.movement !== 'idle') {
           const p = animationPhaseRef
             ? ((animationPhaseRef.current % 1) + 1) % 1
             : (t / cfg.tempoSeconds) % 1;
@@ -791,6 +876,7 @@ export const Model3DViewer: React.FC<Props> = ({
         body.position.y += (targetPosY - body.position.y) * lerpAlpha;
         body.position.z += (targetPosZ - body.position.z) * lerpAlpha;
         body.rotation.x += (targetRotX - body.rotation.x) * lerpAlpha;
+        body.rotation.y += (targetRotY - body.rotation.y) * lerpAlpha;
         body.rotation.z += (targetRotZ - body.rotation.z) * lerpAlpha;
         body.scale.x += (targetScaleX - body.scale.x) * lerpAlpha;
         body.scale.y += (targetScaleY - body.scale.y) * lerpAlpha;
@@ -798,8 +884,18 @@ export const Model3DViewer: React.FC<Props> = ({
 
         const ringSpeed = cfg.isExercising && !cfg.isPaused ? 1.5 : 0.8;
         auraRing.rotation.z = t * ringSpeed;
-        particlesGroup.rotation.y = -t * 0.65;
-        particlesGroup.position.y = Math.sin(t * 1.6) * 0.03;
+        if (cos.particleStyle === 'sparks') {
+          particlesGroup.rotation.y = -t * 1.25;
+          particlesGroup.position.y = Math.sin(t * 3.0) * 0.07;
+        } else if (cos.particleStyle === 'rings') {
+          particlesGroup.rotation.y = t * 0.9;
+          particlesGroup.rotation.z = Math.sin(t * 1.2) * 0.18;
+          particlesGroup.position.y = 0;
+        } else {
+          particlesGroup.rotation.y = -t * 0.65;
+          particlesGroup.rotation.z = 0;
+          particlesGroup.position.y = Math.sin(t * 1.6) * 0.03;
+        }
 
         root.updateMatrixWorld(true);
 
@@ -807,6 +903,7 @@ export const Model3DViewer: React.FC<Props> = ({
 
         for (let i = 0; i < parts.length; i++) {
           const p = parts[i];
+          const activeColor = p.isAuraPart ? cos.auraRgb : p.color;
           normalMat.getNormalMatrix(p.mesh.matrixWorld);
 
           gl.activeTexture(gl.TEXTURE0);
@@ -814,7 +911,7 @@ export const Model3DViewer: React.FC<Props> = ({
 
           gl.uniformMatrix4fv(uModel, false, new Float32Array(p.mesh.matrixWorld.elements));
           gl.uniformMatrix3fv(uNormalMat, false, new Float32Array(normalMat.elements));
-          gl.uniform3f(uColor, p.color[0], p.color[1], p.color[2]);
+          gl.uniform3f(uColor, activeColor[0], activeColor[1], activeColor[2]);
           gl.uniform1f(uEmissive, p.emissive);
           gl.uniform1f(uAmbientBoost, p.ambientBoost);
 
@@ -867,6 +964,8 @@ export const Model3DViewer: React.FC<Props> = ({
       <View
         style={[
           styles.viewport,
+          { backgroundColor: arenaBgHex },
+          arena?.glowColor ? { borderWidth: 1, borderColor: arena.glowColor } : null,
           viewportHeight ? { height: viewportHeight } : null,
         ]}
         {...pan.panHandlers}

@@ -22,6 +22,8 @@ import {
 } from '../../constants/characters';
 import { formatReadableDate, parseLocalDateKey } from '../../services/streakService';
 import { getLevelProgress } from '../../services/progressionService';
+import { AURAS, ARENAS, EMOTES, TITLES } from '../../constants/unlocks';
+import { useCosmetics } from '../../services/cosmeticsService';
 import XPCard from '../../components/XPCard';
 import LegalPolicyModal from '../../components/LegalPolicyModal';
 import { PolicyKey } from '../../constants/legalPolicies';
@@ -52,12 +54,14 @@ export const ProfileScreen: React.FC = () => {
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
   const [filter, setFilter] = useState<'All' | 'Male' | 'Female'>('All');
   const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
+  const [cosmeticTab, setCosmeticTab] = useState<'Aura' | 'Arena' | 'Emote' | 'Title'>('Aura');
 
   const todayFormatted = formatReadableDate(parseLocalDateKey(todayKey));
   const levelProgress = getLevelProgress(profile?.total_xp ?? 0);
   const currentLevel = profile?.current_level && profile.current_level > 0
     ? Math.max(profile.current_level, levelProgress.level)
     : levelProgress.level;
+  const { resolved: cosmetics, equipCosmetic } = useCosmetics(currentLevel);
 
   const filteredCharacters = ALL_CHARACTERS.filter((c) => {
     if (filter === 'Male') return c.gender === 'male';
@@ -132,6 +136,9 @@ export const ProfileScreen: React.FC = () => {
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{character.anime.toUpperCase()}</Text>
               </View>
+              <View style={styles.titleBadge}>
+                <Text style={styles.titleBadgeText}>{cosmetics.title.name.toUpperCase()}</Text>
+              </View>
             </View>
           </View>
         </View>
@@ -159,7 +166,7 @@ export const ProfileScreen: React.FC = () => {
         {/* Live XP & Level Progression Card */}
         <XPCard
           name={displayName}
-          archetype={`${character.name} · ${levelProgress.totalXp} Total XP`}
+          archetype={`${character.name} · ${cosmetics.title.name} · ${levelProgress.totalXp} Total XP`}
           level={currentLevel}
           currentXp={levelProgress.xpIntoLevel}
           nextLevelXp={levelProgress.xpNeededForNextLevel}
@@ -168,6 +175,84 @@ export const ProfileScreen: React.FC = () => {
           accentColor={character.accentColor}
           style={{ marginBottom: 16 }}
         />
+
+        {/* Customize Cosmetics */}
+        <View style={styles.customizeCard}>
+          <Text style={styles.customizeTitle}>Customize</Text>
+          <View style={styles.customizeTabs}>
+            {(['Aura', 'Arena', 'Emote', 'Title'] as const).map((tab) => (
+              <TouchableOpacity
+                key={tab}
+                style={[styles.customizeTab, cosmeticTab === tab && styles.customizeTabActive]}
+                onPress={() => setCosmeticTab(tab)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.customizeTabText, cosmeticTab === tab && styles.customizeTabTextActive]}>
+                  {tab}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={styles.customizeList}>
+            {(cosmeticTab === 'Aura'
+              ? AURAS.map((item) => ({
+                  id: item.id,
+                  name: item.name,
+                  unlockLevel: item.unlockLevel,
+                  isEquipped: cosmetics.aura.id === item.id,
+                  onEquip: () => equipCosmetic({ auraId: item.id }),
+                }))
+              : cosmeticTab === 'Arena'
+              ? ARENAS.map((item) => ({
+                  id: item.id,
+                  name: item.name,
+                  unlockLevel: item.unlockLevel,
+                  isEquipped: cosmetics.arena.id === item.id,
+                  onEquip: () => equipCosmetic({ arenaId: item.id }),
+                }))
+              : cosmeticTab === 'Emote'
+              ? EMOTES.map((item) => ({
+                  id: item.id,
+                  name: item.name,
+                  unlockLevel: item.unlockLevel,
+                  isEquipped: cosmetics.emote.id === item.id,
+                  onEquip: () => equipCosmetic({ emoteId: item.id }),
+                }))
+              : TITLES.map((item) => ({
+                  id: item.id,
+                  name: item.name,
+                  unlockLevel: item.unlockLevel,
+                  isEquipped: cosmetics.title.id === item.id,
+                  onEquip: () => equipCosmetic({ titleId: item.id }),
+                }))
+            ).map((entry) => {
+              const unlocked = currentLevel >= entry.unlockLevel;
+              return (
+                <TouchableOpacity
+                  key={entry.id}
+                  disabled={!unlocked}
+                  onPress={entry.onEquip}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.cosmeticRow,
+                    entry.isEquipped && styles.cosmeticRowActive,
+                    !unlocked && styles.cosmeticRowLocked,
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.cosmeticName, !unlocked && styles.cosmeticNameLocked]}>
+                      {entry.name}
+                    </Text>
+                    <Text style={styles.cosmeticMeta}>
+                      {unlocked ? (entry.isEquipped ? 'Equipped' : 'Tap to equip') : `Unlocks at level ${entry.unlockLevel}`}
+                    </Text>
+                  </View>
+                  {entry.isEquipped && <Text style={styles.cosmeticEquippedTag}>ACTIVE</Text>}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
 
         {/* Today's Visit + Training Streak Check */}
         <View style={styles.dailyStatusCard}>
@@ -436,6 +521,101 @@ const styles = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: 'row',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  titleBadge: {
+    backgroundColor: '#162215',
+    borderWidth: 1,
+    borderColor: '#243C22',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  titleBadgeText: {
+    color: '#34C759',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  customizeCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+  },
+  customizeTitle: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 10,
+  },
+  customizeTabs: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 12,
+  },
+  customizeTab: {
+    flex: 1,
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingVertical: 7,
+    alignItems: 'center',
+  },
+  customizeTabActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  customizeTabText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  customizeTabTextActive: {
+    color: '#000000',
+    fontWeight: '800',
+  },
+  customizeList: {
+    gap: 8,
+  },
+  cosmeticRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 12,
+  },
+  cosmeticRowActive: {
+    borderColor: COLORS.accent,
+    backgroundColor: '#261208',
+  },
+  cosmeticRowLocked: {
+    opacity: 0.48,
+  },
+  cosmeticName: {
+    color: COLORS.text,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  cosmeticNameLocked: {
+    color: COLORS.textSecondary,
+  },
+  cosmeticMeta: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  cosmeticEquippedTag: {
+    color: COLORS.accent,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
   },
   badge: {
     backgroundColor: '#261208',

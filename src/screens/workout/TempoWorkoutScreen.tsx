@@ -15,6 +15,9 @@ import * as Haptics from 'expo-haptics';
 import { ALL_CHARACTERS, DEFAULT_CHARACTER_ID, getCharacterById } from '../../constants/characters';
 import { PlanExercise, getExerciseRestInfo } from '../../constants/trainingPlans';
 import Model3DViewer from '../../components/Model3DViewer';
+import { useAuth } from '../../contexts/AuthContext';
+import { getLevelProgress } from '../../services/progressionService';
+import { useCosmetics } from '../../services/cosmeticsService';
 import {
   TempoOption,
   TEMPO_SECONDS,
@@ -132,6 +135,10 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
     () => getCharacterById(characterId) || ALL_CHARACTERS[0],
     [characterId]
   );
+  const { profile } = useAuth();
+  const userLevel = getLevelProgress(profile?.total_xp ?? 0).level;
+  const { resolved: cosmetics } = useCosmetics(userLevel);
+  const [emoteTrigger, setEmoteTrigger] = useState<number>(0);
 
   const safeQueue = useMemo(() => (Array.isArray(exercises) ? exercises : []), [exercises]);
   const startIdx = Math.max(0, Math.min(initialExerciseIndex, Math.max(0, safeQueue.length - 1)));
@@ -222,14 +229,18 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
     if (completedEmittedRef.current) return;
     completedEmittedRef.current = true;
     setPhaseState('completed');
+    setEmoteTrigger((c) => c + 1);
     triggerHaptic('transition');
-    onComplete?.({
+    const payload: TempoWorkoutSummary = {
       exerciseName: splitTitle || currentExercise?.name || 'Workout',
       exercisesCompleted: exercisesCompletedRef.current,
       totalReps: totalRepsRef.current,
       totalSets: completedSetsRef.current,
       durationSeconds: elapsedSeconds,
-    });
+    };
+    setTimeout(() => {
+      onComplete?.(payload);
+    }, 700);
   }, [onComplete, splitTitle, currentExercise?.name, elapsedSeconds, triggerHaptic]);
 
   const advanceToNextExercise = useCallback(
@@ -552,6 +563,10 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
             tempoSeconds={tempoSeconds}
             animationPhaseRef={animationPhaseRef}
             viewportHeight={268}
+            aura={cosmetics.aura}
+            arena={cosmetics.arena}
+            emote={cosmetics.emote}
+            emoteTrigger={emoteTrigger}
           />
 
           {/* Phase Cue Badge */}
