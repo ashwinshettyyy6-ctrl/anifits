@@ -19,20 +19,20 @@
   <h2>1. Overview</h2>
   <p>AniFit is an on-device-first fitness and workout tracking application. We do not sell your personal information, display third-party ads, or share user data with data brokers.</p>
 
-  <h2>2. Camera &amp; On-Device Pose Estimation</h2>
-  <p>When you open a camera workout session, AniFit accesses your device camera strictly to detect body pose keypoints and automatically count repetitions in real time. All camera processing runs locally on your device. Raw video and camera frames are never recorded, saved to permanent storage, or uploaded to external servers.</p>
+  <h2>2. Guided Workouts &amp; Optional Photo Access</h2>
+  <p>Workouts are guided by an on-screen tempo animation and do not use the camera. The camera and photo library are used only if you choose to take or pick an optional baseline/profile photo during onboarding.</p>
 
   <h2>3. Photos &amp; Media</h2>
-  <p>Any optional onboarding progress photo remains stored privately on your device.</p>
+  <p>Any optional onboarding photo you take or select remains stored on your device and the image file is not uploaded to cloud storage. Its local device file URI is saved in your local profile (AsyncStorage) and, for registered non-guest accounts when Supabase sync is active, included in your <code>profiles</code> record.</p>
 
-  <h2>4. Account, Workout &amp; Streak Information</h2>
-  <p>Account display names, email addresses (if registered), character selections, workout counts, and streaks are stored locally on your device. If optional Supabase sync is enabled in your build, profile metrics are transmitted encrypted over HTTPS solely to preserve your fitness progress.</p>
+  <h2>4. Account, Workout, XP &amp; Streak Information</h2>
+  <p>Account display names, email addresses (if registered), gender and character selections, workout counts, daily streaks, XP, and level progress are stored locally on your device. For registered non-guest accounts when Supabase sync is active, these profile metrics are transmitted encrypted over HTTPS to the Supabase <code>profiles</code> table; Guest Mode data stays on your device.</p>
 
   <h2>5. Account &amp; Data Deletion</h2>
   <p>You may permanently delete your account and all stored data inside the app via <strong>Profile &rarr; Delete Account &amp; Data</strong>, or request deletion by emailing <a href="mailto:support@anifit.app">support@anifit.app</a>.</p>
 
   <h2>6. Health &amp; Fitness Disclaimer</h2>
-  <p>AniFit provides fitness guidance and automated exercise tracking for informational purposes only and is not a medical device or medical advice.</p>
+  <p>AniFit provides fitness guidance and tempo-guided workout pacing for informational purposes only and is not a medical device or medical advice.</p>
 
   <h2>7. Contact</h2>
   <p>For privacy inquiries, contact <a href="mailto:support@anifit.app">support@anifit.app</a>.</p>
