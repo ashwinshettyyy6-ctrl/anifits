@@ -5,6 +5,7 @@ const STREAK_STORAGE_PREFIX = '@anifit_streak_v2_';
 export interface DailyActivityRecord {
   visited: boolean;
   trained: boolean;
+  rested?: boolean;
   workoutsCount: number;
   totalReps: number;
 }
@@ -24,6 +25,7 @@ export interface StreakState {
   longestStreak: number;
   visitedToday: boolean;
   trainedToday: boolean;
+  restedToday: boolean;
   workoutsToday: number;
   totalVisitedDays: number;
   totalTrainedDays: number;
@@ -131,7 +133,7 @@ export function deriveStreakState(
 
   const isAnyActive = (rec?: DailyActivityRecord) => Boolean(rec && (rec.visited || rec.trained));
   const isVisited = (rec?: DailyActivityRecord) => Boolean(rec && rec.visited);
-  const isTrained = (rec?: DailyActivityRecord) => Boolean(rec && rec.trained);
+  const isTrained = (rec?: DailyActivityRecord) => Boolean(rec && (rec.trained || rec.rested));
 
   const currentStreak = countConsecutiveDays(days, todayKey, isAnyActive);
   const visitStreak = countConsecutiveDays(days, todayKey, isVisited);
@@ -154,6 +156,7 @@ export function deriveStreakState(
     longestStreak,
     visitedToday: Boolean(todayRecord?.visited),
     trainedToday: Boolean(todayRecord?.trained),
+    restedToday: Boolean(todayRecord?.rested),
     workoutsToday: todayRecord?.workoutsCount ?? 0,
     totalVisitedDays,
     totalTrainedDays,
@@ -263,6 +266,43 @@ export async function recordWorkoutCompletion(
   await writeStore(userId, store);
 
   return derived;
+}
+
+/**
+ * Records a completed recovery check-in for today's local date (once per day).
+ */
+export async function recordRecoveryCheckIn(
+  userId: string,
+  now: Date = new Date()
+): Promise<{ streak: StreakState; alreadyRested: boolean }> {
+  const store = await readStore(userId);
+  const todayKey = getLocalDateKey(now);
+  const existing = store.days[todayKey] || {
+    visited: false,
+    trained: false,
+    rested: false,
+    workoutsCount: 0,
+    totalReps: 0,
+  };
+
+  if (existing.rested) {
+    return { streak: deriveStreakState(store, now), alreadyRested: true };
+  }
+
+  store.days[todayKey] = {
+    visited: true,
+    trained: Boolean(existing.trained),
+    rested: true,
+    workoutsCount: existing.workoutsCount || 0,
+    totalReps: existing.totalReps || 0,
+  };
+  store.lastUpdatedAt = now.toISOString();
+
+  const derived = deriveStreakState(store, now);
+  store.longestStreak = Math.max(store.longestStreak || 0, derived.longestStreak);
+  await writeStore(userId, store);
+
+  return { streak: derived, alreadyRested: false };
 }
 
 /**

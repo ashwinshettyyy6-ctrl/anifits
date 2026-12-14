@@ -11,6 +11,7 @@ import TrainScreen from '../screens/main/TrainScreen';
 import CalorieTrackerScreen from '../screens/main/CalorieTrackerScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
 import TempoWorkoutScreen, { TempoOption } from '../screens/workout/TempoWorkoutScreen';
+import RecoveryCheckInScreen from '../screens/workout/RecoveryCheckInScreen';
 import CompletionScreen from '../screens/workout/CompletionScreen';
 import { PlanExercise } from '../constants/trainingPlans';
 import { useAuth } from '../contexts/AuthContext';
@@ -56,11 +57,13 @@ export type MainStackParamList = {
     characterEmoji?: string;
     characterName?: string;
     xpEarned?: number;
+    xpCapped?: boolean;
     totalXp?: number;
     currentLevel?: number;
     leveledUp?: boolean;
     xpPersistenceFailed?: boolean;
   } | undefined;
+  RecoveryCheckIn: undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -240,10 +243,50 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
           characterEmoji: activeCharacter.silhouetteEmoji,
           characterName: activeCharacter.name,
           xpEarned: completionResult.xpEarned,
+          xpCapped: completionResult.xpCapped,
           totalXp: completionResult.totalXp,
           currentLevel: completionResult.currentLevel,
           leveledUp: completionResult.leveledUp,
           xpPersistenceFailed: completionResult.persistenceFailed,
+        });
+      }}
+    />
+  );
+};
+
+// Recovery check-in modal wrapper
+const RecoveryCheckInModalScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+  const { profile, completeRecoveryCheckIn } = useAuth();
+  const submittedRef = useRef<boolean>(false);
+  const charId = profile?.selected_character_id || DEFAULT_CHARACTER_ID;
+
+  return (
+    <RecoveryCheckInScreen
+      onBack={() => navigation.goBack()}
+      onComplete={async () => {
+        if (submittedRef.current) return;
+        submittedRef.current = true;
+        const result = await completeRecoveryCheckIn();
+        const activeCharacter = getCharacterById(charId) || getDefaultCharacter();
+
+        navigation.navigate('Completion', {
+          reps: 0,
+          completedSets: 0,
+          exercisesCompleted: 0,
+          workoutTime: '1:00',
+          streakDays: result.streak.currentStreak,
+          trainingStreak: result.streak.trainingStreak,
+          longestStreak: result.streak.longestStreak,
+          workoutsToday: result.streak.workoutsToday,
+          totalWorkouts: result.streak.totalWorkouts,
+          characterEmoji: activeCharacter.silhouetteEmoji,
+          characterName: activeCharacter.name,
+          xpEarned: result.xpEarned,
+          xpCapped: false,
+          totalXp: result.totalXp,
+          currentLevel: result.currentLevel,
+          leveledUp: result.leveledUp,
+          xpPersistenceFailed: result.persistenceFailed,
         });
       }}
     />
@@ -293,6 +336,15 @@ export const TabNavigator: React.FC = () => {
           headerShown: false,
           presentation: 'fullScreenModal',
           animation: 'fade',
+        }}
+      />
+      <Stack.Screen
+        name="RecoveryCheckIn"
+        component={RecoveryCheckInModalScreen}
+        options={{
+          headerShown: false,
+          presentation: 'fullScreenModal',
+          animation: 'slide_from_bottom',
         }}
       />
     </Stack.Navigator>

@@ -1,3 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocalDateKey } from './streakService';
+
+export const XP_TODAY_STORAGE_KEY = 'anifit.xpToday.v1';
+
 export const PROGRESSION_CONFIG = {
   /** XP awarded per completed set (rep-based or isometric hold) */
   xpPerCompletedSet: 15,
@@ -8,6 +13,12 @@ export const PROGRESSION_CONFIG = {
   maxStreakBonus: 25,
   /** Maximum XP earnable from a single workout session */
   maxWorkoutXp: 250,
+  /** Daily XP cap across all capped XP sources */
+  dailyXpCap: 400,
+  /** Daily XP cap for minors (under 18) */
+  dailyXpCapMinor: 300,
+  /** Flat XP awarded once per recovery day (not counted toward daily cap) */
+  recoveryCheckInXp: 20,
   /** Quadratic level curve scale: cumulative XP for level L = baseXpPerLevel * (L - 1)^2 */
   baseXpPerLevel: 100,
 } as const;
@@ -79,4 +90,47 @@ export function getLevelProgress(totalXp: number): LevelProgress {
     xpRemaining,
     progressRatio,
   };
+}
+
+export function getDailyXpCap(isMinor: boolean): number {
+  return isMinor ? PROGRESSION_CONFIG.dailyXpCapMinor : PROGRESSION_CONFIG.dailyXpCap;
+}
+
+export async function getTodayXpEarned(todayKey: string = getLocalDateKey()): Promise<number> {
+  try {
+    const raw = await AsyncStorage.getItem(XP_TODAY_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.day === todayKey && typeof parsed.xp === 'number') {
+      return Math.max(0, Math.floor(parsed.xp));
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function applyDailyXpCap(
+  rawXp: number,
+  isMinor: boolean,
+  todayKey: string = getLocalDateKey()
+): Promise<{ awardedXp: number; xpCapped: boolean; todayXpAfter: number }> {
+  const safeRaw = Math.max(0, Math.floor(rawXp || 0));
+  const cap = getDailyXpCap(isMinor);
+  const todayXp = await getTodayXpEarned(todayKey);
+  const remaining = Math.max(0, cap - todayXp);
+  const awardedXp = Math.min(safeRaw, remaining);
+  const xpCapped = safeRaw > 0 && (awardedXp < safeRaw || todayXp + awardedXp >= cap);
+  const todayXpAfter = todayXp + awardedXp;
+
+  if (awardedXp > 0) {
+    try {
+      await AsyncStorage.setItem(
+        XP_TODAY_STORAGE_KEY,
+        JSON.stringify({ day: todayKey, xp: todayXpAfter })
+      );
+    } catch {}
+  }
+
+  return { awardedXp, xpCapped, todayXpAfter };
 }

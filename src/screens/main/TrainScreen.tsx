@@ -185,6 +185,30 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
           >
             <Text style={styles.startTrainingButtonText}>Start {activeDay.splitTitle}</Text>
           </TouchableOpacity>
+
+          {activeDay.isRecoveryDay && (
+            <TouchableOpacity
+              style={[
+                styles.recoveryCard,
+                streakData.restedToday && styles.recoveryCardDone,
+              ]}
+              disabled={streakData.restedToday}
+              onPress={() => navigation?.navigate?.('RecoveryCheckIn')}
+              activeOpacity={0.85}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.recoveryTitle}>Recovery check-in</Text>
+                <Text style={styles.recoverySub}>
+                  {streakData.restedToday
+                    ? 'Completed today (+20 XP)'
+                    : '60s guided stretch · +20 XP'}
+                </Text>
+              </View>
+              <Text style={styles.recoveryAction}>
+                {streakData.restedToday ? 'Done' : 'Start ›'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         <WorkoutStreakGraph
@@ -470,6 +494,34 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '900',
     letterSpacing: 0.5,
+  },
+  recoveryCard: {
+    marginTop: 12,
+    backgroundColor: '#162215',
+    borderWidth: 1,
+    borderColor: '#243C22',
+    borderRadius: 16,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  recoveryCardDone: {
+    opacity: 0.7,
+  },
+  recoveryTitle: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  recoverySub: {
+    color: '#8E8E93',
+    fontSize: 12,
+  },
+  recoveryAction: {
+    color: '#34C759',
+    fontSize: 13,
+    fontWeight: '800',
   },
 });
 

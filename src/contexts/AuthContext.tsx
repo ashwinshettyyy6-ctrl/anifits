@@ -19,9 +19,16 @@ import {
   getLocalDateKey,
   recordDailyVisit,
   recordWorkoutCompletion,
+  recordRecoveryCheckIn,
   clearStreakData,
 } from '../services/streakService';
-import { calculateWorkoutXp, getLevelProgress } from '../services/progressionService';
+import {
+  PROGRESSION_CONFIG,
+  applyDailyXpCap,
+  calculateWorkoutXp,
+  getLevelProgress,
+} from '../services/progressionService';
+import { getAgeBand } from '../services/ageService';
 
 export interface CompleteWorkoutOptions {
   exercisesCompleted?: number;
@@ -31,8 +38,19 @@ export interface CompleteWorkoutOptions {
 
 export interface WorkoutCompletionResult extends StreakState {
   xpEarned: number;
+  xpCapped: boolean;
   totalXp: number;
   previousLevel: number;
+  currentLevel: number;
+  leveledUp: boolean;
+  persistenceFailed: boolean;
+}
+
+export interface RecoveryCheckInResult {
+  streak: StreakState;
+  xpEarned: number;
+  alreadyRested: boolean;
+  totalXp: number;
   currentLevel: number;
   leveledUp: boolean;
   persistenceFailed: boolean;
@@ -64,6 +82,7 @@ export interface AuthContextType {
     reps: number,
     options?: CompleteWorkoutOptions
   ) => Promise<WorkoutCompletionResult>;
+  completeRecoveryCheckIn: () => Promise<RecoveryCheckInResult>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -742,6 +761,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return {
           ...streakDataRef.current,
           xpEarned: 0,
+          xpCapped: false,
           totalXp: existingXp,
           previousLevel: existingLevel,
           currentLevel: existingLevel,
@@ -758,11 +778,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setStreakData(updated);
       setTodayKey(updated.todayKey);
 
-      const xpEarned = calculateWorkoutXp({
+      const rawXp = calculateWorkoutXp({
         exercisesCompleted: options?.exercisesCompleted ?? 0,
         completedSets: options?.completedSets ?? 0,
         currentStreak: updated.currentStreak,
       });
+
+      const ageBand = await getAgeBand();
+      const isMinor = ageBand === 'under13' || ageBand === 'teen';
+      const { awardedXp: xpEarned, xpCapped } = await applyDailyXpCap(
+        rawXp,
+        isMinor,
+        updated.todayKey
+      );
 
       const nextTotalXp = existingXp + xpEarned;
       const nextLevel = getLevelProgress(nextTotalXp).level;
@@ -787,6 +815,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       return {
         ...updated,
         xpEarned: persistenceFailed ? 0 : xpEarned,
+        xpCapped: persistenceFailed ? false : xpCapped,
         totalXp: persistenceFailed ? existingXp : nextTotalXp,
         previousLevel: existingLevel,
         currentLevel: persistenceFailed ? existingLevel : nextLevel,
@@ -796,6 +825,49 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     },
     [user, updateProfile]
   );
+
+  // Record a recovery-day stretch check-in (+20 XP once per recovery day, outside daily cap)
+  const completeRecoveryCheckIn = useCallback(async (): Promise<RecoveryCheckInResult> => {
+    const currentProfile = profileRef.current;
+    const existingXp = Math.max(0, currentProfile?.total_xp ?? 0);
+    const existingLevel = getLevelProgress(existingXp).level;
+
+    const userId = user?.id || 'guest';
+    const { streak, alreadyRested } = await recordRecoveryCheckIn(userId);
+    setStreakData(streak);
+    setTodayKey(streak.todayKey);
+
+    const xpEarned = alreadyRested ? 0 : PROGRESSION_CONFIG.recoveryCheckInXp;
+    const nextTotalXp = existingXp + xpEarned;
+    const nextLevel = getLevelProgress(nextTotalXp).level;
+    const leveledUp = nextLevel > existingLevel;
+
+    let persistenceFailed = false;
+    if (user) {
+      const res = await updateProfile({
+        current_streak: streak.currentStreak,
+        longest_streak: streak.longestStreak,
+        total_workouts: streak.totalWorkouts,
+        total_xp: nextTotalXp,
+        current_level: nextLevel,
+      });
+      if (res.error) {
+        persistenceFailed = true;
+      }
+    } else {
+      persistenceFailed = true;
+    }
+
+    return {
+      streak,
+      xpEarned: persistenceFailed ? 0 : xpEarned,
+      alreadyRested,
+      totalXp: persistenceFailed ? existingXp : nextTotalXp,
+      currentLevel: persistenceFailed ? existingLevel : nextLevel,
+      leveledUp: persistenceFailed ? false : leveledUp,
+      persistenceFailed,
+    };
+  }, [user, updateProfile]);
 
   const value: AuthContextType = {
     user,
@@ -811,6 +883,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     continueAsGuest,
     updateProfile,
     completeWorkoutSession,
+    completeRecoveryCheckIn,
     refreshProfile,
   };
 

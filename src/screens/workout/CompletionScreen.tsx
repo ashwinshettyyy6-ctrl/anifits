@@ -40,6 +40,8 @@ export interface CompletionScreenProps {
   characterName?: string;
   /** XP earned in this completed session */
   xpEarned?: number;
+  /** True if daily XP limit was reached during this session */
+  xpCapped?: boolean;
   /** Cumulative XP after this session */
   totalXp?: number;
   /** Current level after this session */
@@ -65,6 +67,7 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
   characterEmoji = getDefaultCharacter().silhouetteEmoji,
   characterName = getDefaultCharacter().name,
   xpEarned = 0,
+  xpCapped = false,
   totalXp = 0,
   currentLevel,
   leveledUp = false,
@@ -342,6 +345,12 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
             </Text>
             <Text style={styles.xpPercentText}>{levelProgress.totalXp} XP</Text>
           </View>
+
+          {xpCapped && !xpPersistenceFailed && (
+            <Text style={styles.xpCappedNote}>
+              Daily XP limit reached. Your muscles grow while you rest.
+            </Text>
+          )}
         </View>
 
         {/* ======================================================== */}
@@ -622,6 +631,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '800',
+  },
+  xpCappedNote: {
+    color: '#FF9F0A',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 8,
   },
 
   // Level Up Celebration
