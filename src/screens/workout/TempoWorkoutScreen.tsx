@@ -63,6 +63,7 @@ export interface TempoWorkoutSummary {
   totalSets: number;
   durationSeconds: number;
   bossDefeated?: boolean;
+  allExercisesHadCompletedSet?: boolean;
 }
 
 export interface BossSessionConfig {
@@ -80,6 +81,7 @@ export interface TempoWorkoutScreenProps {
   splitTitle?: string;
   initialExerciseIndex?: number;
   defaultTempo?: TempoOption;
+  restSecondsOverride?: number;
   boss?: BossSessionConfig;
   onBack?: () => void;
   onComplete?: (summary: TempoWorkoutSummary) => void;
@@ -144,6 +146,7 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
   splitTitle,
   initialExerciseIndex = 0,
   defaultTempo = 'normal',
+  restSecondsOverride,
   boss,
   onBack,
   onComplete,
@@ -167,8 +170,13 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
   const targetReps = Math.max(1, currentExercise?.reps || 12);
   const totalSets = Math.max(1, currentExercise?.sets || 3);
   const restSecondsForExercise = useMemo(
-    () => (currentExercise ? getExerciseRestInfo(currentExercise).seconds : 60),
-    [currentExercise]
+    () =>
+      typeof restSecondsOverride === 'number'
+        ? Math.max(30, restSecondsOverride)
+        : currentExercise
+        ? getExerciseRestInfo(currentExercise).seconds
+        : 60,
+    [currentExercise, restSecondsOverride]
   );
 
   const tempoPolicy = useMemo(
@@ -206,6 +214,7 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
   const totalRepsRef = useRef<number>(0);
   const completedSetsRef = useRef<number>(0);
   const exercisesCompletedRef = useRef<number>(0);
+  const exercisesWithCompletedSetRef = useRef<Set<number>>(new Set());
   const completedEmittedRef = useRef<boolean>(false);
   const damageCommittedRef = useRef<number>(0);
   const [bossDamage, setBossDamage] = useState<number>(0);
@@ -257,6 +266,8 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
       totalSets: completedSetsRef.current,
       durationSeconds: elapsedSeconds,
       bossDefeated: Boolean(boss && exercisesCompletedRef.current >= safeQueue.length && safeQueue.length > 0),
+      allExercisesHadCompletedSet:
+        exercisesWithCompletedSetRef.current.size >= safeQueue.length && safeQueue.length > 0,
     };
     setTimeout(() => {
       onComplete?.(payload);
@@ -301,6 +312,7 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
 
   const handleSetComplete = useCallback(() => {
     completedSetsRef.current += 1;
+    exercisesWithCompletedSetRef.current.add(exerciseIdx);
     if (boss) {
       damageCommittedRef.current = Math.min(
         boss.totalHp,
@@ -316,7 +328,7 @@ export const TempoWorkoutScreen: React.FC<TempoWorkoutScreenProps> = ({
     } else {
       advanceToNextExercise(true);
     }
-  }, [boss, targetReps, currentSet, totalSets, restSecondsForExercise, triggerHaptic, advanceToNextExercise]);
+  }, [exerciseIdx, boss, targetReps, currentSet, totalSets, restSecondsForExercise, triggerHaptic, advanceToNextExercise]);
 
   const handleSetCompleteRef = useRef(handleSetComplete);
   handleSetCompleteRef.current = handleSetComplete;

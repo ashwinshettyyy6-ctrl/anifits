@@ -31,6 +31,15 @@ import {
 } from '../../constants/bosses';
 import { useBossState } from '../../services/bossService';
 import { getLevelProgress } from '../../services/progressionService';
+import {
+  ARC_CONFIG,
+  ArcTrackId,
+  TRAINING_ARCS,
+  TrainingArc,
+  buildArcSession,
+  getArcRestSeconds,
+} from '../../constants/arcs';
+import { isArcUnlocked, useArcProgress } from '../../services/arcService';
 import Model3DViewer from '../../components/Model3DViewer';
 import WorkoutStreakGraph from '../../components/WorkoutStreakGraph';
 
@@ -64,6 +73,29 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
   const [track, setTrack] = useState<TrainingTrack>('home');
   const { isMinor } = useAgeBand();
   const { defeatedThisWeek } = useBossState();
+  const { completedByArc, sessionsThisWeek, setActiveArc } = useArcProgress();
+  const [selectedArcTrack, setSelectedArcTrack] = useState<ArcTrackId>('consistency');
+  const trackArcs = useMemo(
+    () => TRAINING_ARCS.filter((a) => a.track === selectedArcTrack),
+    [selectedArcTrack]
+  );
+
+  const handleStartArc = async (arc: TrainingArc) => {
+    const completedCount = completedByArc[arc.id] ?? 0;
+    const exercises = buildArcSession(arc, { isMinor, sessionIndex: completedCount });
+    await setActiveArc(arc.id);
+    if (navigation?.navigate) {
+      navigation.navigate('WorkoutSession', {
+        characterId: character.id,
+        exercises,
+        splitTitle: arc.title,
+        initialExerciseIndex: 0,
+        defaultTempo: 'normal',
+        restSecondsOverride: getArcRestSeconds(arc),
+        arcId: arc.id,
+      });
+    }
+  };
   const userLevel = getLevelProgress(profile?.total_xp ?? 0).level;
   const weeklyBoss = useMemo(() => getWeeklyBoss(userLevel), [userLevel]);
   const [selectedBossId, setSelectedBossId] = useState<string>(weeklyBoss.id);
@@ -220,6 +252,74 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
         </View>
 
         <Model3DViewer character={character} />
+
+        {/* Training Arcs Section */}
+        <View style={styles.arcsCard}>
+          <View style={styles.arcsHeaderRow}>
+            <Text style={styles.arcsTitle}>Training Arcs</Text>
+            <Text style={styles.arcsWeeklyText}>
+              {sessionsThisWeek} of {ARC_CONFIG.weeklyGoalSessions} sessions this week
+            </Text>
+          </View>
+
+          <View style={styles.arcsTrackRow}>
+            {(['consistency', 'strength', 'endurance'] as ArcTrackId[]).map((tId) => {
+              const active = selectedArcTrack === tId;
+              return (
+                <TouchableOpacity
+                  key={tId}
+                  style={[styles.arcsTrackPill, active && styles.arcsTrackPillActive]}
+                  onPress={() => setSelectedArcTrack(tId)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.arcsTrackText, active && styles.arcsTrackTextActive]}>
+                    {ARC_CONFIG.tracks[tId].label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.arcsGoalText}>
+            {ARC_CONFIG.tracks[selectedArcTrack].goal}
+          </Text>
+
+          <View style={styles.arcsTierList}>
+            {trackArcs.map((arc) => {
+              const unlocked = isArcUnlocked(arc, completedByArc);
+              const done = completedByArc[arc.id] ?? 0;
+              const prevTierName =
+                arc.tier > 1 ? ARC_CONFIG.tiers[(arc.tier - 1) as 1 | 2].name : '';
+              const prevDone =
+                arc.tier > 1 ? completedByArc[`${arc.track}-${arc.tier - 1}`] ?? 0 : 0;
+
+              return (
+                <View
+                  key={arc.id}
+                  style={[styles.arcTierRow, !unlocked && styles.arcTierRowLocked]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.arcTierTitle}>{arc.title}</Text>
+                    <Text style={styles.arcTierMeta}>
+                      {unlocked
+                        ? `${done} completed · ${getArcRestSeconds(arc)}s rest`
+                        : `Complete ${ARC_CONFIG.sessionsToUnlockNextTier} ${prevTierName} sessions (${prevDone}/${ARC_CONFIG.sessionsToUnlockNextTier})`}
+                    </Text>
+                  </View>
+                  {unlocked && (
+                    <TouchableOpacity
+                      style={styles.arcStartBtn}
+                      onPress={() => handleStartArc(arc)}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={styles.arcStartText}>Start</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        </View>
 
         <View style={styles.detailCard}>
           <View style={styles.titleRow}>
@@ -472,6 +572,100 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 11,
     fontWeight: '700',
+  },
+  arcsCard: {
+    marginHorizontal: 16,
+    marginBottom: 14,
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 16,
+  },
+  arcsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  arcsTitle: {
+    color: COLORS.text,
+    fontSize: 17,
+    fontWeight: '900',
+  },
+  arcsWeeklyText: {
+    color: COLORS.accent,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  arcsTrackRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  arcsTrackPill: {
+    flex: 1,
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  arcsTrackPillActive: {
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
+  },
+  arcsTrackText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  arcsTrackTextActive: {
+    color: '#000000',
+    fontWeight: '800',
+  },
+  arcsGoalText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    marginBottom: 12,
+  },
+  arcsTierList: {
+    gap: 8,
+  },
+  arcTierRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+  },
+  arcTierRowLocked: {
+    opacity: 0.52,
+  },
+  arcTierTitle: {
+    color: COLORS.text,
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  arcTierMeta: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+  },
+  arcStartBtn: {
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  arcStartText: {
+    color: '#000000',
+    fontSize: 12,
+    fontWeight: '900',
   },
   detailCard: {
     backgroundColor: COLORS.surface,

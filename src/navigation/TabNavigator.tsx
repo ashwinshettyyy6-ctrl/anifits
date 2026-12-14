@@ -15,6 +15,7 @@ import RecoveryCheckInScreen from '../screens/workout/RecoveryCheckInScreen';
 import CompletionScreen, { BossCompletionResult } from '../screens/workout/CompletionScreen';
 import { PlanExercise } from '../constants/trainingPlans';
 import { getBossById } from '../constants/bosses';
+import { recordArcSessionCompletion } from '../services/arcService';
 import { useAuth } from '../contexts/AuthContext';
 import { useAgeBand } from '../services/ageService';
 import { DEFAULT_CHARACTER_ID, getCharacterById, getDefaultCharacter } from '../constants/characters';
@@ -43,6 +44,8 @@ export type MainStackParamList = {
     splitTitle?: string;
     initialExerciseIndex?: number;
     defaultTempo?: TempoOption;
+    restSecondsOverride?: number;
+    arcId?: string;
     boss?: BossSessionConfig;
     workoutId?: string;
   } | undefined;
@@ -218,6 +221,7 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
       splitTitle={params.splitTitle}
       initialExerciseIndex={params.initialExerciseIndex}
       defaultTempo={params.defaultTempo}
+      restSecondsOverride={params.restSecondsOverride}
       boss={params.boss}
       onBack={() => navigation.goBack()}
       onComplete={async (summary) => {
@@ -267,6 +271,10 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
               bonusXp: 0,
             };
           }
+        }
+
+        if (params.arcId && summary.allExercisesHadCompletedSet) {
+          await recordArcSessionCompletion(params.arcId);
         }
 
         const activeCharacter = getCharacterById(charId) || getDefaultCharacter();
