@@ -13,6 +13,7 @@ import SignUpScreen from '../screens/auth/SignUpScreen';
 import GenderSelectScreen from '../screens/onboarding/GenderSelectScreen';
 import AgeSelectScreen from '../screens/onboarding/AgeSelectScreen';
 import CharacterSelectScreen from '../screens/onboarding/CharacterSelectScreen';
+import TrainingLocationScreen from '../screens/onboarding/TrainingLocationScreen';
 import PhotoUploadScreen from '../screens/onboarding/PhotoUploadScreen';
 import TransformationPlanScreen from '../screens/onboarding/TransformationPlanScreen';
 
@@ -30,6 +31,7 @@ export type OnboardingStackParamList = {
   GenderSelect: undefined;
   AgeSelect: undefined;
   CharacterSelect: undefined;
+  TrainingLocation: undefined;
   PhotoUpload: undefined;
   TransformationPlan: undefined;
 };
@@ -88,6 +90,11 @@ export const OnboardingNavigator: React.FC = () => {
         <OnboardingStack.Screen
           name="CharacterSelect"
           component={CharacterSelectScreen}
+          options={{ gestureEnabled: false, headerShown: false }}
+        />
+        <OnboardingStack.Screen
+          name="TrainingLocation"
+          component={TrainingLocationScreen}
           options={{ gestureEnabled: false, headerShown: false }}
         />
         <OnboardingStack.Screen

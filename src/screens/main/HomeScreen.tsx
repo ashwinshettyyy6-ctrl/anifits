@@ -11,6 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import {
   ALL_CHARACTERS,
   getCharacterById,
@@ -22,19 +23,19 @@ import {
   getSplitDayExercises,
   getTodaySplitIndex,
   getTrainingPlan,
-  getUnifiedExercises,
   PlanExercise,
-  TrainingTrack,
 } from '../../constants/trainingPlans';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOnboarding } from '../../contexts/OnboardingContext';
+import { useTrainingLocation } from '../../services/trainingLocationService';
 import {
   buildCurrentWeekStrip,
   formatReadableDate,
   parseLocalDateKey,
 } from '../../services/streakService';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const HERO_HEIGHT = Math.min(250, Math.max(195, Math.round(SCREEN_HEIGHT * 0.27)));
 
 const COLORS = {
   bg: '#0A0A0C',
@@ -49,14 +50,13 @@ const COLORS = {
   border: '#222228',
 };
 
-const CATEGORIES = [
-  'Today',
-  'Chest & Shoulders',
-  'Legs & Glutes',
-  'Back & Arms',
-  'Core',
-  'Cardio',
-];
+function getStreakFlameColor(streak: number): string {
+  if (streak >= 30) return '#BF5AF2';
+  if (streak >= 14) return '#5AC8FA';
+  if (streak >= 7) return '#30D158';
+  if (streak >= 3) return '#FFD60A';
+  return '#FF5E1E';
+}
 
 interface HomeScreenProps {
   navigation?: {
@@ -79,8 +79,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     [streakData.days, todayDateObj]
   );
 
-  const [selectedCategory, setSelectedCategory] = useState('Today');
-  const [track, setTrack] = useState<TrainingTrack>('home');
+  const { trainingLocation } = useTrainingLocation();
   const todaySplitIdx = useMemo(() => getTodaySplitIndex(), [todayKey]);
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(todaySplitIdx);
 
@@ -94,33 +93,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   );
 
   const dayWorkouts = useMemo(
-    () => getSplitDayExercises(plan, selectedDayIdx, track),
-    [plan, selectedDayIdx, track]
+    () => getSplitDayExercises(plan, selectedDayIdx, trainingLocation),
+    [plan, selectedDayIdx, trainingLocation]
   );
-
-  const allWorkouts = useMemo(
-    () => getUnifiedExercises(plan, track),
-    [plan, track]
-  );
-
-  const filteredWorkouts = useMemo(() => {
-    if (selectedCategory === 'Today') return dayWorkouts;
-    return allWorkouts.filter((w) => w.category === selectedCategory);
-  }, [dayWorkouts, allWorkouts, selectedCategory]);
 
   const userName = profile?.display_name || character.name.split(' ')[0];
+  const flameColor = getStreakFlameColor(streakData.currentStreak);
 
   const handleStartWorkout = (exItem?: PlanExercise) => {
-    const queue = exItem
-      ? [exItem]
-      : filteredWorkouts.length > 0
-      ? filteredWorkouts
-      : dayWorkouts;
-    const title = exItem
-      ? exItem.name
-      : selectedCategory === 'Today'
-      ? activeDay.splitTitle
-      : selectedCategory;
+    const queue = exItem ? [exItem] : dayWorkouts;
+    const title = exItem ? exItem.name : activeDay.splitTitle;
     if (navigation?.navigate) {
       navigation.navigate('WorkoutSession', {
         characterId: character.id,
@@ -160,8 +142,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             </View>
           </TouchableOpacity>
           <View style={styles.headerActions}>
-            <View style={styles.streakChip}>
-              <Text style={styles.streakChipText}>{streakData.currentStreak}d Streak</Text>
+            <View
+              style={[
+                styles.streakFlameBadge,
+                {
+                  shadowColor: flameColor,
+                },
+              ]}
+            >
+              <Svg width={38} height={42} viewBox="0 0 24 26">
+                <Path
+                  d="M12.5 1.5C12.5 1.5 17.5 6.2 17.5 11.4C17.5 12.6 17.2 13.7 16.6 14.6C17.9 13.8 18.8 12.2 18.8 10.3C20.5 12.1 21 14.4 21 16.2C21 21.1 17 24.5 12 24.5C7 24.5 3 21.1 3 16.2C3 12.6 5.2 9.4 7.7 7.1C7.4 8.6 7.8 9.9 8.7 10.8C8.3 7.6 10.2 4.1 12.5 1.5Z"
+                  fill={`${flameColor}30`}
+                  stroke={flameColor}
+                  strokeWidth={1.8}
+                  strokeLinejoin="round"
+                />
+              </Svg>
+              <Text style={[styles.streakFlameNumber, { color: flameColor }]}>
+                {streakData.currentStreak}
+              </Text>
             </View>
           </View>
         </View>
@@ -199,43 +199,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           />
         </TouchableOpacity>
 
-        {/* Horizontal Category Filter Pills */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoriesScroll}
-        >
-          {CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                style={[styles.categoryPill, isSelected && styles.categoryPillActive]}
-                onPress={() => setSelectedCategory(cat)}
-                activeOpacity={0.75}
-              >
-                <Text style={[styles.categoryText, isSelected && styles.categoryTextActive]}>
-                  {cat}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* Live 7-Day Calendar Strip (Auto-selects today; tap a day to preview its split) */}
+        {/* Live 7-Day Calendar Strip */}
         <View style={styles.dateStrip}>
           {weekDays.map((d) => {
             const calSplitIdx = (parseLocalDateKey(d.dateKey).getDay() + 6) % 7;
-            const isSelectedDay = selectedCategory === 'Today' && calSplitIdx === selectedDayIdx;
-            const dotColor = d.trained
-              ? d.isToday
-                ? '#000000'
-                : '#FF5E1E'
-              : d.visited
-              ? d.isToday
-                ? '#111111'
-                : '#34C759'
-              : 'transparent';
+            const isSelectedDay = calSplitIdx === selectedDayIdx;
+            const isPast = d.dateKey < todayKey;
+            const isFuture = d.dateKey > todayKey;
+            const isSelectedFuture = isFuture && isSelectedDay;
+            const isMissedPast = isPast && !d.trained;
 
             return (
               <TouchableOpacity
@@ -243,21 +215,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                 activeOpacity={0.8}
                 onPress={() => {
                   setSelectedDayIdx(calSplitIdx);
-                  setSelectedCategory('Today');
                 }}
                 style={[
                   styles.dateCard,
-                  d.isToday && styles.dateCardActive,
-                  !d.isToday && isSelectedDay && styles.dateCardSelectedOther,
+                  d.trained && styles.dateCardTrained,
+                  isMissedPast && styles.dateCardMissed,
+                  isSelectedFuture && styles.dateCardFutureSelected,
+                  d.isToday && styles.dateCardTodayOutline,
+                  !d.isToday && !isFuture && isSelectedDay && styles.dateCardSelectedPast,
                 ]}
               >
-                <Text style={[styles.dateDayText, d.isToday && styles.dateDayTextActive]}>
+                <Text
+                  style={[
+                    styles.dateDayText,
+                    isSelectedFuture && styles.dateTextFutureSelected,
+                  ]}
+                >
                   {d.day}
                 </Text>
-                <Text style={[styles.dateNumText, d.isToday && styles.dateNumTextActive]}>
+                <Text
+                  style={[
+                    styles.dateNumText,
+                    isSelectedFuture && styles.dateTextFutureSelected,
+                  ]}
+                >
                   {d.date}
                 </Text>
-                <View style={[styles.dateStatusDot, { backgroundColor: dotColor }]} />
               </TouchableOpacity>
             );
           })}
@@ -267,13 +250,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         <View style={styles.sectionHeader}>
           <View style={{ flex: 1, paddingRight: 8 }}>
             <Text style={styles.sectionTitle}>
-              {character.name.split(' ')[0]} ·{' '}
-              {selectedCategory === 'Today' ? activeDay.splitTitle : selectedCategory}
-            </Text>
-            <Text style={styles.sectionSubtitle}>
-              {selectedCategory === 'Today'
-                ? `${selectedDayIdx === todaySplitIdx ? 'Today' : activeDay.dayName} · ${activeDay.muscleFocus}`
-                : `${character.name}'s ${selectedCategory} exercises`}
+              {character.name.split(' ')[0]} · {activeDay.splitTitle}
             </Text>
           </View>
           <TouchableOpacity onPress={() => navigation?.navigate?.('Train')}>
@@ -281,37 +258,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           </TouchableOpacity>
         </View>
 
-        {/* Home / Gym Switch */}
-        <View style={styles.trackRow}>
-          {(['home', 'gym'] as TrainingTrack[]).map((t) => (
-            <TouchableOpacity
-              key={t}
-              style={[styles.trackPill, track === t && styles.trackPillActive]}
-              onPress={() => setTrack(t)}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.trackPillText, track === t && styles.trackPillTextActive]}>
-                {t === 'home' ? 'Home' : 'Gym'}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Character-Specific Unified Workout Exercises */}
+        {/* Character-Specific Workout Exercises */}
         <View style={styles.workoutList}>
-          {filteredWorkouts.length === 0 ? (
+          {dayWorkouts.length === 0 ? (
             <View style={styles.emptyFilterCard}>
-              <Text style={styles.emptyFilterText}>No {selectedCategory} moves in this plan</Text>
+              <Text style={styles.emptyFilterText}>No moves in this plan</Text>
             </View>
           ) : (
-            filteredWorkouts.map((workout, idx) => {
+            dayWorkouts.map((workout, idx) => {
               const rest = getExerciseRestInfo(workout);
               return (
                 <TouchableOpacity
                   key={`${workout.name}-${idx}`}
                   style={styles.workoutCard}
                   activeOpacity={0.8}
-                  onPress={() => handleStartWorkout(workout)}
+                  onPress={() => navigation?.navigate?.('Train', { dayIndex: selectedDayIdx })}
                 >
                   <View style={styles.workoutThumbnail}>
                     <Text style={styles.workoutThumbIcon}>
@@ -345,7 +306,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: Platform.OS === 'ios' ? 56 : 28,
-    paddingBottom: 96,
+    paddingBottom: 28,
   },
   topHeader: {
     flexDirection: 'row',
@@ -358,47 +319,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   avatarImage: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1.5,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 2,
     borderColor: COLORS.accent,
     marginRight: 12,
   },
   nameContainer: {},
   greetingGreeting: {
     color: COLORS.textSecondary,
-    fontSize: 12,
+    fontSize: 13,
   },
   greetingName: {
     color: COLORS.text,
-    fontSize: 18,
+    fontSize: 21,
     fontWeight: '800',
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  streakChip: {
-    backgroundColor: '#261208',
-    borderWidth: 1,
-    borderColor: '#4D220F',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 16,
+  streakFlameBadge: {
+    width: 46,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.75,
+    shadowRadius: 10,
+    elevation: 6,
   },
-  streakChipText: {
-    color: COLORS.accent,
-    fontSize: 13,
+  streakFlameNumber: {
+    position: 'absolute',
+    bottom: 9,
+    fontSize: 14,
     fontWeight: '900',
+    fontVariant: ['tabular-nums'],
   },
   heroCard: {
     backgroundColor: '#FF5E1E',
-    borderRadius: 24,
-    height: 165,
+    borderRadius: 26,
+    height: HERO_HEIGHT,
     flexDirection: 'row',
     overflow: 'hidden',
-    marginBottom: 20,
+    marginBottom: 22,
     position: 'relative',
     shadowColor: '#FF5E1E',
     shadowOffset: { width: 0, height: 6 },
@@ -408,37 +374,37 @@ const styles = StyleSheet.create({
   },
   heroContent: {
     flex: 1,
-    padding: 18,
-    paddingRight: 118,
+    padding: 22,
+    paddingRight: 150,
     justifyContent: 'center',
     zIndex: 2,
   },
   heroBadge: {
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(0, 0, 0, 0.28)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 8,
-    marginBottom: 4,
+    marginBottom: 8,
   },
   heroBadgeText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
   heroXpText: {
     color: '#FFFFFF',
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: '900',
     letterSpacing: 0.3,
-    marginBottom: 2,
+    marginBottom: 4,
   },
   heroSubtext: {
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.92)',
+    fontSize: 14,
     fontWeight: '600',
-    marginBottom: 10,
+    marginBottom: 14,
   },
   heroBtnRow: {
     flexDirection: 'row',
@@ -447,13 +413,13 @@ const styles = StyleSheet.create({
   },
   joinButton: {
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+    borderRadius: 14,
   },
   joinButtonText: {
     color: '#000000',
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '800',
   },
   switchHeroButton: {
@@ -468,12 +434,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   heroCharacterImage: {
-    width: 130,
+    width: 165,
     height: '100%',
     position: 'absolute',
     right: 0,
     bottom: 0,
-    opacity: 0.9,
+    opacity: 0.95,
   },
   categoriesScroll: {
     gap: 8,
@@ -510,52 +476,54 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 14,
-    paddingVertical: 10,
+    borderRadius: 16,
+    paddingVertical: 14,
     alignItems: 'center',
     marginHorizontal: 3,
   },
-  dateCardActive: {
+  dateCardTodayOutline: {
+    borderWidth: 2,
+    borderColor: COLORS.accent,
+  },
+  dateCardTrained: {
+    backgroundColor: 'rgba(52, 199, 89, 0.2)',
+    borderColor: 'rgba(52, 199, 89, 0.45)',
+  },
+  dateCardMissed: {
+    backgroundColor: '#24242C',
+    borderColor: '#32323C',
+  },
+  dateCardFutureSelected: {
     backgroundColor: COLORS.accent,
     borderColor: COLORS.accent,
   },
-  dateCardSelectedOther: {
-    borderColor: COLORS.accent,
-    backgroundColor: '#261208',
+  dateCardSelectedPast: {
+    borderColor: 'rgba(255, 94, 30, 0.55)',
   },
   dateDayText: {
     color: COLORS.textSecondary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    marginBottom: 4,
-  },
-  dateDayTextActive: {
-    color: '#000000',
-    fontWeight: '800',
+    marginBottom: 5,
   },
   dateNumText: {
     color: COLORS.text,
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: '800',
   },
-  dateNumTextActive: {
+  dateTextFutureSelected: {
     color: '#000000',
-  },
-  dateStatusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginTop: 5,
+    fontWeight: '800',
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   sectionTitle: {
     color: COLORS.text,
-    fontSize: 18,
+    fontSize: 21,
     fontWeight: '800',
   },
   sectionSubtitle: {
@@ -566,7 +534,7 @@ const styles = StyleSheet.create({
   },
   seeAllText: {
     color: COLORS.accent,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
   },
   splitDaysRow: {
@@ -645,29 +613,29 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   workoutList: {
-    gap: 10,
+    gap: 14,
   },
   workoutCard: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 18,
-    padding: 14,
+    borderRadius: 20,
+    padding: 18,
     flexDirection: 'row',
     alignItems: 'center',
   },
   workoutThumbnail: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+    width: 54,
+    height: 54,
+    borderRadius: 16,
     backgroundColor: COLORS.surfaceLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: 16,
   },
   workoutThumbIcon: {
     color: COLORS.accent,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '900',
   },
   workoutInfo: {
@@ -675,25 +643,25 @@ const styles = StyleSheet.create({
   },
   workoutTitle: {
     color: COLORS.text,
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: '800',
-    marginBottom: 3,
+    marginBottom: 4,
   },
   workoutMeta: {
     color: COLORS.textSecondary,
-    fontSize: 12,
+    fontSize: 13,
   },
   startPill: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: COLORS.surfaceLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   startPillText: {
     color: COLORS.accent,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
   },
 });

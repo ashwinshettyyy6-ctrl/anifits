@@ -10,7 +10,7 @@ import HomeScreen from '../screens/main/HomeScreen';
 import TrainScreen from '../screens/main/TrainScreen';
 import CalorieTrackerScreen from '../screens/main/CalorieTrackerScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
-import TempoWorkoutScreen, { TempoOption, BossSessionConfig } from '../screens/workout/TempoWorkoutScreen';
+import ExerciseSessionScreen, { TempoOption, BossSessionConfig } from '../screens/workout/ExerciseSessionScreen';
 import RecoveryCheckInScreen from '../screens/workout/RecoveryCheckInScreen';
 import CompletionScreen, { BossCompletionResult } from '../screens/workout/CompletionScreen';
 import { PlanExercise } from '../constants/trainingPlans';
@@ -31,7 +31,7 @@ const TAB_COLORS = {
 
 export type MainTabParamList = {
   Home: undefined;
-  Train: { workoutId?: string } | undefined;
+  Train: { workoutId?: string; dayIndex?: number } | undefined;
   Calories: undefined;
   Profile: undefined;
 };
@@ -215,7 +215,7 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
   const submittedRef = useRef<boolean>(false);
 
   return (
-    <TempoWorkoutScreen
+    <ExerciseSessionScreen
       characterId={charId}
       exercises={params.exercises}
       splitTitle={params.splitTitle}
@@ -228,48 +228,16 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
         if (submittedRef.current) return;
         submittedRef.current = true;
 
-        const minutes = Math.floor(summary.durationSeconds / 60);
-        const seconds = summary.durationSeconds % 60;
-        const formattedTime = `${minutes}:${seconds.toString().padStart(2, '0')}`;
-
         const completionResult = await completeWorkoutSession(summary.totalReps, {
           exercisesCompleted: summary.exercisesCompleted,
           completedSets: summary.totalSets,
           sessionId: sessionIdRef.current,
         });
 
-        let finalXpEarned = completionResult.xpEarned;
-        let finalXpCapped = completionResult.xpCapped;
-        let finalTotalXp = completionResult.totalXp;
-        let finalLevel = completionResult.currentLevel;
-        let finalLeveledUp = completionResult.leveledUp;
-        let finalPersistenceFailed = completionResult.persistenceFailed;
-        let bossResult: BossCompletionResult | undefined;
-
-        if (params.boss) {
+        if (params.boss && summary.bossDefeated) {
           const bossDef = getBossById(params.boss.id);
-          if (summary.bossDefeated && bossDef) {
-            const bossRes = await completeBossChallenge(bossDef);
-            finalXpEarned += bossRes.bonusXp;
-            finalXpCapped = finalXpCapped || bossRes.xpCapped;
-            finalTotalXp = bossRes.totalXp;
-            finalLevel = bossRes.currentLevel;
-            finalLeveledUp = finalLevel > completionResult.previousLevel;
-            finalPersistenceFailed = finalPersistenceFailed || bossRes.persistenceFailed;
-            bossResult = {
-              bossName: params.boss.name,
-              bossEmoji: params.boss.emoji,
-              defeated: true,
-              bonusXp: bossRes.bonusXp,
-              titleUnlocked: bossRes.titleUnlocked,
-            };
-          } else {
-            bossResult = {
-              bossName: params.boss.name,
-              bossEmoji: params.boss.emoji,
-              defeated: false,
-              bonusXp: 0,
-            };
+          if (bossDef) {
+            await completeBossChallenge(bossDef);
           }
         }
 
@@ -277,29 +245,7 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
           await recordArcSessionCompletion(params.arcId);
         }
 
-        const activeCharacter = getCharacterById(charId) || getDefaultCharacter();
-
-        navigation.navigate('Completion', {
-          reps: summary.totalReps,
-          completedSets: summary.totalSets,
-          exercisesCompleted: summary.exercisesCompleted,
-          workoutTime: formattedTime,
-          streakDays: completionResult.currentStreak,
-          trainingStreak: completionResult.trainingStreak,
-          longestStreak: completionResult.longestStreak,
-          workoutsToday: completionResult.workoutsToday,
-          totalWorkouts: completionResult.totalWorkouts,
-          characterEmoji: activeCharacter.silhouetteEmoji,
-          characterName: activeCharacter.name,
-          xpEarned: finalXpEarned,
-          xpCapped: finalXpCapped,
-          totalXp: finalTotalXp,
-          previousLevel: completionResult.previousLevel,
-          currentLevel: finalLevel,
-          leveledUp: finalLeveledUp,
-          xpPersistenceFailed: finalPersistenceFailed,
-          bossResult,
-        });
+        navigation.navigate('MainTabs', { screen: 'Train' });
       }}
     />
   );

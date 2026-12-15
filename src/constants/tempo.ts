@@ -1,92 +1,111 @@
-import { resolveWorkoutMovement, WorkoutMovementType } from '../components/Model3DViewer';
-
 export type TempoOption = 'slow' | 'normal' | 'fast';
 
-export const TEMPO_SECONDS: Record<TempoOption, number> = {
-  slow: 4,
-  normal: 3,
-  fast: 2,
-};
+export type TempoPhaseName = 'eccentric' | 'bottomPause' | 'concentric' | 'topPause';
 
-export const TEMPO_LABELS: Record<TempoOption, { label: string; sub: string }> = {
-  slow: { label: 'Slow', sub: '4s / rep' },
-  normal: { label: 'Normal', sub: '3s / rep' },
-  fast: { label: 'Fast', sub: '2s / rep' },
-};
-
-export interface MovementTempoRule {
-  allowed: TempoOption[];
-  reason?: string;
+export interface TempoConfig {
+  id: TempoOption;
+  label: string;
+  eccentric: number;
+  bottomPause: number;
+  concentric: number;
+  topPause: number;
 }
 
-export const MOVEMENT_TEMPO_RULES: Record<WorkoutMovementType, MovementTempoRule> = {
-  idle: { allowed: [] },
-  plank: { allowed: [] },
-  jumpingjack: {
-    allowed: ['slow', 'normal'],
-    reason: 'Fast disabled for plyo & high-impact moves',
+export const TEMPO_PRESETS: Record<TempoOption, TempoConfig> = {
+  slow: {
+    id: 'slow',
+    label: 'Slow',
+    eccentric: 2.0,
+    bottomPause: 0.5,
+    concentric: 1.2,
+    topPause: 0.3,
   },
-  lunge: {
-    allowed: ['slow', 'normal'],
-    reason: 'Fast disabled for balance & joint control',
+  normal: {
+    id: 'normal',
+    label: 'Normal',
+    eccentric: 1.4,
+    bottomPause: 0.3,
+    concentric: 1.0,
+    topPause: 0.3,
   },
-  squat: { allowed: ['slow', 'normal', 'fast'] },
-  pushup: { allowed: ['slow', 'normal', 'fast'] },
-  situp: { allowed: ['slow', 'normal', 'fast'] },
-  generic: { allowed: ['slow', 'normal', 'fast'] },
+  fast: {
+    id: 'fast',
+    label: 'Fast',
+    eccentric: 0.9,
+    bottomPause: 0.2,
+    concentric: 0.7,
+    topPause: 0.2,
+  },
 };
 
-function isPlyometricExercise(exerciseName: string): boolean {
-  const n = exerciseName.toLowerCase();
-  return (
-    n.includes('burpee') ||
-    n.includes('plyo') ||
-    n.includes('clap') ||
-    n.includes('jump') ||
-    n.includes('hop') ||
-    n.includes('broad')
-  );
+export const TEMPO_OPTIONS: TempoOption[] = ['slow', 'normal', 'fast'];
+
+export function getTempoConfig(tempo: TempoOption = 'normal'): TempoConfig {
+  return TEMPO_PRESETS[tempo] ?? TEMPO_PRESETS.normal;
 }
 
-export interface TempoPolicy {
-  showControls: boolean;
-  allowed: TempoOption[];
-  disabledReason?: string;
+export function getTempoRepSeconds(tempo: TempoOption = 'normal'): number {
+  const cfg = getTempoConfig(tempo);
+  return cfg.eccentric + cfg.bottomPause + cfg.concentric + cfg.topPause;
 }
 
-export function getTempoPolicy(exerciseName: string, isHold: boolean): TempoPolicy {
-  if (isHold) {
-    return { showControls: false, allowed: [] };
-  }
+export interface TempoPhaseSample {
+  phaseName: TempoPhaseName;
+  /** Normalized progress within the current phase [0, 1] */
+  phaseProgress: number;
+  /** Normalized mechanical curve value [0, 1] where 0 = start/top, 1 = bottom/peak */
+  depth: number;
+  /** Rep-level normalized time [0, 1) mapped cleanly to keyframe timeline:
+   * 0.00 = start, 0.45 = bottom, 0.55 = end of bottomPause, 0.90 = top, 1.00 = end of topPause */
+  canonicalT: number;
+}
 
-  const movement = resolveWorkoutMovement(exerciseName);
-  const rule = MOVEMENT_TEMPO_RULES[movement] ?? MOVEMENT_TEMPO_RULES.generic;
+/**
+ * Maps a normalized rep clock [0, 1) through the tempo's eccentric / bottomPause /
+ * concentric / topPause phase durations so animation timing matches the prescribed tempo.
+ */
+export function sampleTempoPhase(tempo: TempoOption, repProgress01: number): TempoPhaseSample {
+  const cfg = getTempoConfig(tempo);
+  const total = cfg.eccentric + cfg.bottomPause + cfg.concentric + cfg.topPause;
+  const p = ((repProgress01 % 1) + 1) % 1;
+  const elapsed = p * total;
 
-  if (rule.allowed.length === 0) {
-    return { showControls: false, allowed: [] };
-  }
+  const t1 = cfg.eccentric;
+  const t2 = t1 + cfg.bottomPause;
+  const t3 = t2 + cfg.concentric;
 
-  if (isPlyometricExercise(exerciseName) && rule.allowed.includes('fast')) {
+  if (elapsed < t1) {
+    const u = t1 > 0 ? elapsed / t1 : 1;
     return {
-      showControls: true,
-      allowed: rule.allowed.filter((t) => t !== 'fast'),
-      disabledReason: 'Fast disabled for plyo moves',
+      phaseName: 'eccentric',
+      phaseProgress: u,
+      depth: u,
+      canonicalT: u * 0.45,
     };
   }
-
+  if (elapsed < t2) {
+    const u = cfg.bottomPause > 0 ? (elapsed - t1) / cfg.bottomPause : 1;
+    return {
+      phaseName: 'bottomPause',
+      phaseProgress: u,
+      depth: 1,
+      canonicalT: 0.45 + u * 0.1,
+    };
+  }
+  if (elapsed < t3) {
+    const u = cfg.concentric > 0 ? (elapsed - t2) / cfg.concentric : 1;
+    return {
+      phaseName: 'concentric',
+      phaseProgress: u,
+      depth: 1 - u,
+      canonicalT: 0.55 + u * 0.35,
+    };
+  }
+  const u = cfg.topPause > 0 ? (elapsed - t3) / cfg.topPause : 1;
   return {
-    showControls: true,
-    allowed: rule.allowed,
-    disabledReason: rule.reason,
+    phaseName: 'topPause',
+    phaseProgress: u,
+    depth: 0,
+    canonicalT: 0.9 + u * 0.1,
   };
-}
-
-export function getNearestAllowedTempo(
-  preferred: TempoOption,
-  allowed: TempoOption[]
-): TempoOption {
-  if (allowed.length === 0) return 'normal';
-  if (allowed.includes(preferred)) return preferred;
-  if (preferred === 'fast' && allowed.includes('normal')) return 'normal';
-  return allowed[allowed.length - 1];
 }

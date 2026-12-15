@@ -25,6 +25,7 @@ import { getLevelProgress } from '../../services/progressionService';
 import { AURAS, ARENAS, EMOTES } from '../../constants/unlocks';
 import { getAllAvailableTitles, useCosmetics } from '../../services/cosmeticsService';
 import { useBossState } from '../../services/bossService';
+import { useTrainingLocation, TrainingLocation } from '../../services/trainingLocationService';
 import XPCard from '../../components/XPCard';
 import LegalPolicyModal from '../../components/LegalPolicyModal';
 import { PolicyKey } from '../../constants/legalPolicies';
@@ -53,6 +54,7 @@ export const ProfileScreen: React.FC = () => {
   const displayName = profile?.display_name || character.name.split(' ')[0];
 
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
+  const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [filter, setFilter] = useState<'All' | 'Male' | 'Female'>('All');
   const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
   const [cosmeticTab, setCosmeticTab] = useState<'Aura' | 'Arena' | 'Emote' | 'Title'>('Aura');
@@ -64,6 +66,7 @@ export const ProfileScreen: React.FC = () => {
     : levelProgress.level;
   const { earnedTitles: earnedBossTitleIds } = useBossState();
   const { resolved: cosmetics, equipCosmetic } = useCosmetics(currentLevel, earnedBossTitleIds);
+  const { trainingLocation, saveTrainingLocation } = useTrainingLocation();
 
   const filteredCharacters = ALL_CHARACTERS.filter((c) => {
     if (filter === 'Male') return c.gender === 'male';
@@ -281,6 +284,20 @@ export const ProfileScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.menuItem}
             activeOpacity={0.8}
+            onPress={() => setLocationModalVisible(true)}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuTitle}>Training Location</Text>
+              <Text style={styles.menuSub}>
+                {trainingLocation === 'gym' ? 'Gym' : 'House / Home'}
+              </Text>
+            </View>
+            <Text style={styles.menuArrow}>›</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.8}
             onPress={() => setSettingsModalVisible(true)}
           >
             <View style={{ flex: 1 }}>
@@ -472,6 +489,72 @@ export const ProfileScreen: React.FC = () => {
               })}
             </View>
           </ScrollView>
+        </View>
+      </Modal>
+
+      {/* Training Location Selector Modal */}
+      <Modal
+        visible={locationModalVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setLocationModalVisible(false)}
+      >
+        <View
+          style={[
+            styles.modalContainer,
+            { paddingTop: Math.max(insets.top + 10, 20) },
+          ]}
+        >
+          <View style={styles.modalHeader}>
+            <View>
+              <Text style={styles.modalTitle}>Training Location</Text>
+            </View>
+            <View style={styles.modalHeaderRight}>
+              <TouchableOpacity
+                style={styles.closeBtn}
+                onPress={() => setLocationModalVisible(false)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.closeBtnText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.locationModalBody}>
+            {(['home', 'gym'] as TrainingLocation[]).map((loc) => {
+              const isSelected = trainingLocation === loc;
+              return (
+                <TouchableOpacity
+                  key={loc}
+                  style={[
+                    styles.locationOptionCard,
+                    isSelected && styles.locationOptionCardActive,
+                  ]}
+                  onPress={async () => {
+                    await saveTrainingLocation(loc);
+                    setLocationModalVisible(false);
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.locationOptionTitle}>
+                      {loc === 'home' ? '🏠 House / Home' : '🏋️ Gym'}
+                    </Text>
+                    <Text style={styles.locationOptionDesc}>
+                      {loc === 'home'
+                        ? 'Bodyweight and minimal-space workouts designed for home.'
+                        : 'Equipment and strength-focused exercises built for a gym.'}
+                    </Text>
+                  </View>
+                  {isSelected && (
+                    <View style={styles.equippedPill}>
+                      <Text style={styles.equippedText}>ACTIVE</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
       </Modal>
 
@@ -719,6 +802,35 @@ const styles = StyleSheet.create({
   },
   menuList: {
     gap: 10,
+  },
+  locationModalBody: {
+    padding: 20,
+    gap: 14,
+  },
+  locationOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: 18,
+    padding: 18,
+    gap: 12,
+  },
+  locationOptionCardActive: {
+    borderColor: COLORS.accent,
+    backgroundColor: '#1B110D',
+  },
+  locationOptionTitle: {
+    color: COLORS.text,
+    fontSize: 17,
+    fontWeight: '900',
+    marginBottom: 4,
+  },
+  locationOptionDesc: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
   },
   menuItem: {
     flexDirection: 'row',

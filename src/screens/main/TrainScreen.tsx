@@ -22,6 +22,7 @@ import {
 import { useOnboarding } from '../../contexts/OnboardingContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAgeBand } from '../../services/ageService';
+import { useTrainingLocation } from '../../services/trainingLocationService';
 import {
   BOSSES,
   BossDefinition,
@@ -59,9 +60,15 @@ interface TrainScreenProps {
     navigate: (screen: string, params?: any) => void;
     goBack?: () => void;
   };
+  route?: {
+    params?: {
+      workoutId?: string;
+      dayIndex?: number;
+    };
+  };
 }
 
-export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
+export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const { profile, streakData, todayKey } = useAuth();
   const onboarding = useOnboarding?.();
@@ -70,8 +77,13 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
   const character = getCharacterById(characterId) || ALL_CHARACTERS[0];
   const plan = useMemo(() => getTrainingPlan(character.id), [character.id]);
 
-  const [track, setTrack] = useState<TrainingTrack>('home');
+  const { trainingLocation } = useTrainingLocation();
+  const [track, setTrack] = useState<TrainingTrack>(trainingLocation);
   const { isMinor } = useAgeBand();
+
+  React.useEffect(() => {
+    setTrack(trainingLocation);
+  }, [trainingLocation]);
   const { defeatedThisWeek } = useBossState();
   const { completedByArc, sessionsThisWeek, setActiveArc } = useArcProgress();
   const [selectedArcTrack, setSelectedArcTrack] = useState<ArcTrackId>('consistency');
@@ -131,17 +143,19 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation }) => {
       });
     }
   };
-  const effectiveTrack: TrainingTrack = isMinor ? 'home' : track;
+  const effectiveTrack: TrainingTrack = track;
   const todaySplitIdx = useMemo(() => getTodaySplitIndex(), [todayKey]);
+  const activeSplitIdx =
+    typeof route?.params?.dayIndex === 'number' ? route.params.dayIndex : todaySplitIdx;
 
   const activeDay = useMemo(
-    () => getSplitDay(plan, todaySplitIdx),
-    [plan, todaySplitIdx]
+    () => getSplitDay(plan, activeSplitIdx),
+    [plan, activeSplitIdx]
   );
 
   const allExercises = useMemo(
-    () => getSplitDayExercises(plan, todaySplitIdx, effectiveTrack),
-    [plan, todaySplitIdx, effectiveTrack]
+    () => getSplitDayExercises(plan, activeSplitIdx, effectiveTrack),
+    [plan, activeSplitIdx, effectiveTrack]
   );
 
   const handleStartTraining = (item?: PlanExercise) => {

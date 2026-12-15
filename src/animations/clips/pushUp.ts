@@ -1,0 +1,81 @@
+import { ExerciseClip, MannequinPose, NEUTRAL_POSE } from '../types';
+
+const PUSHUP_BASE: MannequinPose = {
+  ...NEUTRAL_POSE,
+  pelvisRotX: 1.24,
+  torsoRotX: 0.04,
+  headRotX: -0.82,
+  shoulderLRotX: -1.32,
+  shoulderLRotZ: 0.16,
+  elbowLRotX: -0.08,
+  shoulderRRotX: -1.32,
+  shoulderRRotZ: -0.16,
+  elbowRRotX: -0.08,
+  hipLRotX: 0.04,
+  hipLRotZ: 0.05,
+  kneeLRotX: 0.06,
+  ankleLRotX: 0.24,
+  hipRRotX: 0.04,
+  hipRRotZ: -0.05,
+  kneeRRotX: 0.06,
+  ankleRRotX: 0.24,
+};
+
+const MID_ECCENTRIC: Partial<MannequinPose> = {
+  pelvisRotX: 1.36,
+  headRotX: -0.92,
+  shoulderLRotX: -0.96,
+  shoulderLRotZ: 0.28,
+  elbowLRotX: -0.92,
+  shoulderRRotX: -0.96,
+  shoulderRRotZ: -0.28,
+  elbowRRotX: -0.92,
+};
+
+const BOTTOM_POSE: Partial<MannequinPose> = {
+  pelvisRotX: 1.48,
+  headRotX: -1.02,
+  shoulderLRotX: -0.58,
+  shoulderLRotZ: 0.38,
+  elbowLRotX: -1.72,
+  shoulderRRotX: -0.58,
+  shoulderRRotZ: -0.38,
+  elbowRRotX: -1.72,
+};
+
+const MID_CONCENTRIC: Partial<MannequinPose> = {
+  pelvisRotX: 1.35,
+  headRotX: -0.9,
+  shoulderLRotX: -0.98,
+  shoulderLRotZ: 0.26,
+  elbowLRotX: -0.86,
+  shoulderRRotX: -0.98,
+  shoulderRRotZ: -0.26,
+  elbowRRotX: -0.86,
+};
+
+export const pushUpClip: ExerciseClip = {
+  id: 'push-up',
+  name: 'Push-up',
+  motionType: 'reps',
+  lockFootToFloor: true,
+  basePose: PUSHUP_BASE,
+  jointRangesSummary: 'Pelvis pitch 1.24..1.48 rad | Elbow -0.08..-1.72 rad | Shoulder -1.32..-0.58 rad',
+  keyframes: [
+    // Rep 1
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.225, label: 'mid-eccentric', pose: MID_ECCENTRIC, ease: 'easeInOut' },
+    { t: 0.45, label: 'bottom', pose: BOTTOM_POSE, ease: 'easeInOut' },
+    { t: 0.55, label: 'bottom-pause', pose: BOTTOM_POSE, ease: 'smoothstep' },
+    { t: 0.725, label: 'mid-concentric', pose: MID_CONCENTRIC, ease: 'easeOut' },
+    { t: 0.9, label: 'finish-rep1', pose: {}, ease: 'easeOut' },
+    { t: 1.0, label: 'top-pause-rep1', pose: {}, ease: 'smoothstep' },
+    // Rep 2
+    { t: 1.225, label: 'mid-eccentric-2', pose: MID_ECCENTRIC, ease: 'easeInOut' },
+    { t: 1.45, label: 'bottom-2', pose: BOTTOM_POSE, ease: 'easeInOut' },
+    { t: 1.55, label: 'bottom-pause-2', pose: BOTTOM_POSE, ease: 'smoothstep' },
+    { t: 1.725, label: 'mid-concentric-2', pose: MID_CONCENTRIC, ease: 'easeOut' },
+    { t: 1.9, label: 'finish-rep2', pose: {}, ease: 'easeOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
+  ],
+};

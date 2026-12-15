@@ -380,6 +380,7 @@ export type WorkoutMovementType =
   | 'plank'
   | 'lunge'
   | 'situp'
+  | 'row'
   | 'generic';
 
 export function resolveWorkoutMovement(exerciseName?: string): WorkoutMovementType {
@@ -393,9 +394,32 @@ export function resolveWorkoutMovement(exerciseName?: string): WorkoutMovementTy
     n.includes('wall sit') ||
     n.includes('dead hang') ||
     n.includes('hold') ||
-    n.includes('carry')
+    n.includes('carry') ||
+    n.includes('stretch') ||
+    n.includes('mobility') ||
+    n.includes('flow')
   ) {
     return 'plank';
+  }
+  if (
+    n.includes('row') ||
+    n.includes('pull-up') ||
+    n.includes('pullup') ||
+    n.includes('chin-up') ||
+    n.includes('pulldown') ||
+    n.includes('pull-apart') ||
+    n.includes('face pull') ||
+    n.includes('curl') ||
+    n.includes('raise') ||
+    n.includes('shrug') ||
+    n.includes('extension') ||
+    n.includes('kickback') ||
+    n.includes('skullcrusher') ||
+    n.includes('pushdown') ||
+    n.includes('pullover') ||
+    n.includes('shadowbox')
+  ) {
+    return 'row';
   }
   if (
     n.includes('push-up') ||
@@ -403,7 +427,9 @@ export function resolveWorkoutMovement(exerciseName?: string): WorkoutMovementTy
     n.includes('press') ||
     n.includes('dip') ||
     n.includes('bench') ||
-    n.includes('fly')
+    n.includes('fly') ||
+    n.includes('crossover') ||
+    n.includes('pec-deck')
   ) {
     return 'pushup';
   }
@@ -418,7 +444,10 @@ export function resolveWorkoutMovement(exerciseName?: string): WorkoutMovementTy
     n.includes('step-up') ||
     n.includes('leg press') ||
     n.includes('bridge') ||
-    n.includes('thrust')
+    n.includes('thrust') ||
+    n.includes('good-morning') ||
+    n.includes('swing') ||
+    n.includes('calf')
   ) {
     return 'squat';
   }
@@ -431,7 +460,19 @@ export function resolveWorkoutMovement(exerciseName?: string): WorkoutMovementTy
     n.includes('mountain climber') ||
     n.includes('skater') ||
     n.includes('high knees') ||
-    n.includes('march')
+    n.includes('march') ||
+    n.includes('walk') ||
+    n.includes('jog') ||
+    n.includes('run') ||
+    n.includes('bike') ||
+    n.includes('cycling') ||
+    n.includes('spin') ||
+    n.includes('elliptical') ||
+    n.includes('climber') ||
+    n.includes('sled') ||
+    n.includes('prowler') ||
+    n.includes('slam') ||
+    n.includes('throw')
   ) {
     return 'jumpingjack';
   }
@@ -444,7 +485,10 @@ export function resolveWorkoutMovement(exerciseName?: string): WorkoutMovementTy
     n.includes('knee raise') ||
     n.includes('toes-to-bar') ||
     n.includes('flutter') ||
-    n.includes('wiper')
+    n.includes('wiper') ||
+    n.includes('woodchopper') ||
+    n.includes('rollout') ||
+    n.includes('tuck')
   ) {
     return 'situp';
   }
@@ -473,6 +517,8 @@ interface Props {
   emote?: EmoteUnlock;
   /** Incrementing trigger to play victory emote */
   emoteTrigger?: number;
+  /** Whether the model slowly auto-rotates (default true) */
+  autoRotate?: boolean;
 }
 
 class GLSafeBoundary extends React.Component<
@@ -509,6 +555,7 @@ export const Model3DViewer: React.FC<Props> = ({
   arena,
   emote,
   emoteTrigger = 0,
+  autoRotate = true,
 }) => {
   const accent = useMemo(
     () => character.accentColor ?? '#FF5E1E',
@@ -564,12 +611,14 @@ export const Model3DViewer: React.FC<Props> = ({
     isExercising,
     isPaused,
     tempoSeconds: Math.max(0.5, tempoSeconds),
+    autoRotate,
   });
   animConfigRef.current = {
     movement: resolveWorkoutMovement(exerciseName),
     isExercising,
     isPaused,
     tempoSeconds: Math.max(0.5, tempoSeconds),
+    autoRotate,
   };
 
   useEffect(() => {
@@ -779,7 +828,7 @@ export const Model3DViewer: React.FC<Props> = ({
         gl.clearColor(cos.arenaRgb[0], cos.arenaRgb[1], cos.arenaRgb[2], 1.0);
         gl.uniform3f(uRimColor, cos.auraRgb[0], cos.auraRgb[1], cos.auraRgb[2]);
 
-        if (!isDraggingRef.current) {
+        if (!isDraggingRef.current && animConfigRef.current.autoRotate) {
           yawRef.current += 0.01;
         }
 
@@ -817,9 +866,11 @@ export const Model3DViewer: React.FC<Props> = ({
             }
           }
         } else if (cfg.isExercising && !cfg.isPaused && cfg.movement !== 'idle') {
-          const p = animationPhaseRef
-            ? ((animationPhaseRef.current % 1) + 1) % 1
-            : (t / cfg.tempoSeconds) % 1;
+          const rawPhase = animationPhaseRef
+            ? Math.max(0, animationPhaseRef.current)
+            : (t / cfg.tempoSeconds) % 2;
+          const p = rawPhase % 1;
+          const repParity = Math.floor(rawPhase) % 2 === 0 ? 1 : -1;
           const wave = 0.5 - 0.5 * Math.cos(p * Math.PI * 2);
           const hop = Math.sin(p * Math.PI);
 
@@ -837,9 +888,16 @@ export const Model3DViewer: React.FC<Props> = ({
               targetPosY = -0.18 - 0.22 * wave;
               targetPosZ = 0.08 * wave;
               break;
+            case 'row':
+              targetRotX = 0.28 * wave;
+              targetRotY = repParity * 0.18 * wave;
+              targetPosY = -0.08 * wave;
+              targetPosZ = -0.1 * wave;
+              targetScaleX = 1 + 0.05 * wave;
+              break;
             case 'jumpingjack':
               targetPosY = 0.28 * hop;
-              targetRotZ = Math.sin(p * Math.PI * 2) * 0.05;
+              targetRotZ = repParity * Math.sin(p * Math.PI * 2) * 0.06;
               targetScaleX = 1 + 0.1 * wave;
               targetScaleY = 1 + 0.04 * hop;
               targetScaleZ = 1 + 0.06 * wave;
@@ -852,7 +910,7 @@ export const Model3DViewer: React.FC<Props> = ({
             case 'lunge':
               targetPosY = -0.26 * wave;
               targetRotX = 0.14 * wave;
-              targetRotZ = Math.sin(p * Math.PI * 2) * 0.1;
+              targetRotZ = repParity * 0.12 * wave;
               targetScaleX = 1 + 0.03 * wave;
               targetScaleY = 1 - 0.08 * wave;
               break;

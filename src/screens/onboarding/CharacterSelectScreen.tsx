@@ -77,7 +77,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({ na
     }
     if (context?.nextStep) context.nextStep();
     if (navigation?.navigate) {
-      navigation.navigate('TransformationPlan');
+      navigation.navigate('TrainingLocation');
     }
   };
 
