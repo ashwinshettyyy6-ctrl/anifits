@@ -29,8 +29,7 @@ import {
   getLevelProgress,
 } from '../services/progressionService';
 import { getAgeBand } from '../services/ageService';
-import { BossDefinition } from '../constants/bosses';
-import { recordBossVictory } from '../services/bossService';
+import { calculateRunningXp, RunningArcTier } from '../constants/running';
 
 export interface CompleteWorkoutOptions {
   exercisesCompleted?: number;
@@ -55,17 +54,6 @@ export interface RecoveryCheckInResult {
   totalXp: number;
   currentLevel: number;
   leveledUp: boolean;
-  persistenceFailed: boolean;
-}
-
-export interface BossChallengeResult {
-  alreadyRewardedThisWeek: boolean;
-  bonusXp: number;
-  xpCapped: boolean;
-  totalXp: number;
-  currentLevel: number;
-  leveledUp: boolean;
-  titleUnlocked?: string;
   persistenceFailed: boolean;
 }
 
@@ -96,7 +84,18 @@ export interface AuthContextType {
     options?: CompleteWorkoutOptions
   ) => Promise<WorkoutCompletionResult>;
   completeRecoveryCheckIn: () => Promise<RecoveryCheckInResult>;
-  completeBossChallenge: (boss: BossDefinition) => Promise<BossChallengeResult>;
+  completeRunningSession: (input: {
+    activeSeconds: number;
+    distanceKm: number;
+    steps: number;
+    tier: RunningArcTier;
+  }) => Promise<{
+    xpEarned: number;
+    xpCapped: boolean;
+    totalXp: number;
+    currentLevel: number;
+    leveledUp: boolean;
+  }>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -883,48 +882,62 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [user, updateProfile]);
 
-  // Award boss victory bonus XP (+100 subject to daily cap) and title once per boss per ISO week
-  const completeBossChallenge = useCallback(
-    async (boss: BossDefinition): Promise<BossChallengeResult> => {
+  // Award daily-capped XP for a completed running/walking session
+  const completeRunningSession = useCallback(
+    async (input: {
+      activeSeconds: number;
+      distanceKm: number;
+      steps: number;
+      tier: RunningArcTier;
+    }) => {
       const currentProfile = profileRef.current;
       const existingXp = Math.max(0, currentProfile?.total_xp ?? 0);
       const existingLevel = getLevelProgress(existingXp).level;
 
+      const rawXp = calculateRunningXp(
+        input.activeSeconds,
+        input.distanceKm,
+        input.steps,
+        input.tier
+      );
       const ageBand = await getAgeBand();
       const isMinor = ageBand === 'under13' || ageBand === 'teen';
-      const victory = await recordBossVictory(boss, isMinor, todayKey);
+      const capped = await applyDailyXpCap(rawXp, isMinor, todayKey);
+      const xpEarned = capped.awardedXp;
 
-      const nextTotalXp = existingXp + victory.awardedXp;
+      const nextTotalXp = existingXp + xpEarned;
       const nextLevel = getLevelProgress(nextTotalXp).level;
       const leveledUp = nextLevel > existingLevel;
 
+      const userId = user?.id || 'guest';
+      let updatedStreak = streakData;
+      if (rawXp > 0) {
+        updatedStreak = await recordWorkoutCompletion(userId, input.steps);
+        setStreakData(updatedStreak);
+        setTodayKey(updatedStreak.todayKey);
+      }
+
       let persistenceFailed = false;
-      if (victory.awardedXp > 0) {
-        if (user) {
-          const res = await updateProfile({
-            total_xp: nextTotalXp,
-            current_level: nextLevel,
-          });
-          if (res.error) {
-            persistenceFailed = true;
-          }
-        } else {
-          persistenceFailed = true;
-        }
+      if (user && (xpEarned > 0 || rawXp > 0)) {
+        const res = await updateProfile({
+          current_streak: updatedStreak.currentStreak,
+          longest_streak: updatedStreak.longestStreak,
+          total_workouts: updatedStreak.totalWorkouts,
+          total_xp: nextTotalXp,
+          current_level: nextLevel,
+        });
+        if (res.error) persistenceFailed = true;
       }
 
       return {
-        alreadyRewardedThisWeek: victory.alreadyRewardedThisWeek,
-        bonusXp: persistenceFailed ? 0 : victory.awardedXp,
-        xpCapped: persistenceFailed ? false : victory.xpCapped,
+        xpEarned: persistenceFailed ? 0 : xpEarned,
+        xpCapped: persistenceFailed ? false : capped.xpCapped,
         totalXp: persistenceFailed ? existingXp : nextTotalXp,
         currentLevel: persistenceFailed ? existingLevel : nextLevel,
         leveledUp: persistenceFailed ? false : leveledUp,
-        titleUnlocked: victory.titleUnlocked,
-        persistenceFailed,
       };
     },
-    [user, todayKey, updateProfile]
+    [user, todayKey, streakData, updateProfile]
   );
 
   const value: AuthContextType = {
@@ -942,7 +955,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     updateProfile,
     completeWorkoutSession,
     completeRecoveryCheckIn,
-    completeBossChallenge,
+    completeRunningSession,
     refreshProfile,
   };
 

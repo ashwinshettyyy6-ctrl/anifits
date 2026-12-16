@@ -62,10 +62,7 @@ export const TITLES: TitleUnlock[] = [
   { id: 'legend', name: 'Legend', unlockLevel: 18 },
 ];
 
-export const CHALLENGE_UNLOCKS: ChallengeUnlock[] = [
-  { id: 'storm-wraith', name: 'Boss: Storm Wraith', unlockLevel: 3 },
-  { id: 'stone-colossus', name: 'Boss: Stone Colossus', unlockLevel: 5 },
-];
+export const CHALLENGE_UNLOCKS: ChallengeUnlock[] = [];
 
 export interface UnlockedRewardItem {
   category: 'Aura' | 'Arena' | 'Emote' | 'Title' | 'Challenge';

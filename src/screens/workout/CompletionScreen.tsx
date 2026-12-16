@@ -16,14 +16,6 @@ import { getDefaultCharacter } from '../../constants/characters';
 import { getLevelProgress } from '../../services/progressionService';
 import { getNewUnlocksBetweenLevels } from '../../constants/unlocks';
 
-export interface BossCompletionResult {
-  bossName: string;
-  bossEmoji: string;
-  defeated: boolean;
-  bonusXp: number;
-  titleUnlocked?: string;
-}
-
 export interface CompletionScreenProps {
   /** Total character animation cycles / hold seconds during workout */
   reps?: number;
@@ -61,8 +53,6 @@ export interface CompletionScreenProps {
   leveledUp?: boolean;
   /** True if saving XP failed (do not display XP as earned) */
   xpPersistenceFailed?: boolean;
-  /** Optional boss challenge outcome */
-  bossResult?: BossCompletionResult;
   /** Callback fired when 'Back to Training' is tapped */
   onBackToTraining?: () => void;
 }
@@ -86,7 +76,6 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
   currentLevel,
   leveledUp = false,
   xpPersistenceFailed = false,
-  bossResult,
   onBackToTraining,
 }) => {
   const levelProgress = getLevelProgress(totalXp);
@@ -299,34 +288,6 @@ export const CompletionScreen: React.FC<CompletionScreenProps> = ({
             </View>
           </View>
         </Animated.View>
-
-        {/* ======================================================== */}
-        {/* BOSS CHALLENGE OUTCOME */}
-        {/* ======================================================== */}
-        {bossResult && (
-          <View
-            style={[
-              styles.bossOutcomeCard,
-              !bossResult.defeated && styles.bossOutcomeCardSurvives,
-            ]}
-          >
-            <Text style={styles.bossOutcomeEmoji}>{bossResult.bossEmoji}</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.bossOutcomeTitle}>
-                {bossResult.defeated ? 'Boss defeated!' : 'Boss survives. Try again anytime.'}
-              </Text>
-              <Text style={styles.bossOutcomeSub}>
-                {bossResult.defeated
-                  ? bossResult.bonusXp > 0
-                    ? `${bossResult.bossName} · +${bossResult.bonusXp} Bonus XP${
-                        bossResult.titleUnlocked ? ` · Title: ${bossResult.titleUnlocked}` : ''
-                      }`
-                    : `${bossResult.bossName} · Weekly reward already claimed`
-                  : `${bossResult.bossName} · Every completed step still earned XP`}
-              </Text>
-            </View>
-          </View>
-        )}
 
         {/* ======================================================== */}
         {/* LEVEL UP CELEBRATION (WHEN REACHED) */}

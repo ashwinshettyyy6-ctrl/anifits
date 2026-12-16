@@ -75,24 +75,38 @@ const FRAG_SRC = `
   uniform float uAmbientBoost;
   void main() {
     vec3 N = normalize(vNormal);
-    vec3 L1 = normalize(vec3(2.2, 3.6, 3.4));
-    vec3 L2 = normalize(vec3(-2.4, 1.4, -2.0));
+    vec3 L1 = normalize(vec3(2.2, 3.8, 3.5));
+    vec3 L2 = normalize(vec3(-2.4, 1.5, -2.0));
     vec3 V = normalize(uCameraPos - vWorldPos);
 
-    float diff1 = max(dot(N, L1), 0.0);
-    float cel = smoothstep(0.10, 0.45, diff1) * 0.50 + diff1 * 0.50;
-    float diff2 = max(dot(N, L2), 0.0) * 0.34;
+    // 3-band anime cel ramp (shadow -> midtone -> highlight)
+    float ndl = dot(N, L1);
+    float band1 = smoothstep(-0.08, 0.08, ndl);
+    float band2 = smoothstep(0.42, 0.56, ndl);
+    float cel = band1 * 0.42 + band2 * 0.28 + max(ndl, 0.0) * 0.30;
 
-    float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.42;
+    // Hemisphere sky/ground ambient + cool shadow tint for anime depth
+    float hemi = N.y * 0.5 + 0.5;
+    vec3 shadowTint = mix(vec3(0.48, 0.50, 0.62), vec3(0.86, 0.88, 0.96), hemi);
+    float fill = max(dot(N, L2), 0.0) * 0.32;
+
+    // Crisp Fresnel anime rim light + specular highlight
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+    float rim = smoothstep(0.28, 0.78, fresnel) * 0.55;
     vec3 H = normalize(L1 + V);
-    float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.14;
+    float spec = pow(max(dot(N, H), 0.0), 36.0) * 0.26;
 
     vec3 texRgb = texture2D(uTex, vUv).rgb;
-    vec3 albedo = texRgb * uColor;
-    vec3 base = albedo * (uAmbientBoost + cel * 0.45 + diff2)
-              + uRimColor * (rim + uEmissive * 0.9)
-              + vec3(1.0) * spec;
+    // Slight vibrance boost for richer anime colors
+    float luma = dot(texRgb, vec3(0.299, 0.587, 0.114));
+    vec3 vibrantTex = mix(vec3(luma), texRgb, 1.18);
 
+    vec3 albedo = vibrantTex * uColor;
+    vec3 lit = albedo * (uAmbientBoost * shadowTint + cel * 0.58 + fill);
+    vec3 base = lit + uRimColor * (rim + uEmissive * 0.9) + vec3(1.0, 0.98, 0.95) * spec;
+
+    // Soft filimic highlight roll-off
+    base = base / (base + vec3(0.18)) * 1.18;
     gl_FragColor = vec4(clamp(base, 0.0, 1.0), 1.0);
   }
 `;
@@ -369,7 +383,74 @@ function buildStageScene(gl: ExpoWebGLRenderingContext, accentHex: string) {
     );
   }
 
-  return { root, body, auraRing, particlesGroup, parts, rimColor: hexToRgbTuple(accentNum) };
+  return { root, body, auraRing, particlesGroup, parts, whiteTex, rimColor: hexToRgbTuple(accentNum) };
+}
+
+function attachPixelSpecsToAnifMesh(
+  positions: Float32Array,
+  body: THREE.Object3D,
+  whiteTex: WebGLTexture,
+  gl: ExpoWebGLRenderingContext,
+  parts: RenderablePart[]
+) {
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const count = positions.length / 3;
+  for (let i = 0; i < count; i++) {
+    const y = positions[i * 3 + 1];
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const height = Math.max(0.5, maxY - minY);
+  const eyeLow = minY + height * 0.84;
+  const eyeHigh = minY + height * 0.93;
+  const eyeY = minY + height * 0.885;
+
+  let sumX = 0;
+  let eyeCount = 0;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const x = positions[i * 3];
+    const y = positions[i * 3 + 1];
+    const z = positions[i * 3 + 2];
+    if (y >= eyeLow && y <= eyeHigh) {
+      sumX += x;
+      eyeCount++;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z > maxZ) maxZ = z;
+    }
+  }
+
+  const headCenterX = eyeCount > 0 ? sumX / eyeCount : 0;
+  const headWidth = eyeCount > 0 ? Math.min(0.42, Math.max(0.2, (maxX - minX) * 0.72)) : 0.28;
+  const frontZ = (eyeCount > 0 && Number.isFinite(maxZ) ? maxZ : 0.14) + 0.014;
+
+  const p = headWidth / 14; // 14 pixel units wide
+  const depth = p * 0.9;
+  const specsGroup = new THREE.Object3D();
+  specsGroup.position.set(headCenterX, eyeY, frontZ);
+  body.add(specsGroup);
+
+  const black = 0x0b0b0e;
+  const glint = 0xf4f4f8;
+
+  // Top full brow bar (14p x 1p)
+  addPrimitivePart(specsGroup, new THREE.BoxGeometry(14 * p, 1.1 * p, depth), black, 0.0, whiteTex, gl, parts, [0, 1.4 * p, 0]);
+  // Stepped pixel lenses (left & right)
+  for (const side of [-1, 1]) {
+    addPrimitivePart(specsGroup, new THREE.BoxGeometry(5.2 * p, 1.05 * p, depth), black, 0.0, whiteTex, gl, parts, [side * 4.0 * p, 0.4 * p, 0]);
+    addPrimitivePart(specsGroup, new THREE.BoxGeometry(4.0 * p, 1.05 * p, depth), black, 0.0, whiteTex, gl, parts, [side * 3.8 * p, -0.6 * p, 0]);
+    addPrimitivePart(specsGroup, new THREE.BoxGeometry(2.8 * p, 0.95 * p, depth), black, 0.0, whiteTex, gl, parts, [side * 3.6 * p, -1.55 * p, 0]);
+    // White diagonal pixel glint (matching reference)
+    addPrimitivePart(specsGroup, new THREE.BoxGeometry(0.9 * p, 0.9 * p, depth * 0.4), glint, 0.45, whiteTex, gl, parts, [side * 4.8 * p - 0.8 * p, 0.45 * p, depth * 0.45]);
+    addPrimitivePart(specsGroup, new THREE.BoxGeometry(0.9 * p, 0.9 * p, depth * 0.4), glint, 0.45, whiteTex, gl, parts, [side * 4.0 * p - 0.2 * p, -0.45 * p, depth * 0.45]);
+    addPrimitivePart(specsGroup, new THREE.BoxGeometry(0.9 * p, 0.9 * p, depth * 0.4), glint, 0.45, whiteTex, gl, parts, [side * 3.2 * p + 0.4 * p, -1.3 * p, depth * 0.45]);
+    // Temple arm going back toward ear
+    addPrimitivePart(specsGroup, new THREE.BoxGeometry(0.8 * p, 0.9 * p, 10 * p), black, 0.0, whiteTex, gl, parts, [side * 6.6 * p, 1.3 * p, -5 * p]);
+  }
 }
 
 export type WorkoutMovementType =
@@ -703,7 +784,7 @@ export const Model3DViewer: React.FC<Props> = ({
       const uEmissive = gl.getUniformLocation(program, 'uEmissive');
       const uAmbientBoost = gl.getUniformLocation(program, 'uAmbientBoost');
 
-      const { root, body, auraRing, particlesGroup, parts, rimColor } = buildStageScene(
+      const { root, body, auraRing, particlesGroup, parts, whiteTex, rimColor } = buildStageScene(
         gl,
         accent
       );
@@ -788,7 +869,7 @@ export const Model3DViewer: React.FC<Props> = ({
             mesh: charMesh,
             color: [1.0, 1.0, 1.0],
             emissive: 0.0,
-            ambientBoost: 0.66,
+            ambientBoost: 0.56,
             texture: charTex,
             posBuffer,
             normBuffer,
@@ -797,6 +878,8 @@ export const Model3DViewer: React.FC<Props> = ({
             count: unpacked.indices.length,
             indexed: true,
           });
+
+          attachPixelSpecsToAnifMesh(unpacked.positions, body, whiteTex, gl, parts);
 
           setMeshLoaded(true);
         })

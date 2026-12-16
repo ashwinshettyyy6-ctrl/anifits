@@ -40,6 +40,7 @@ interface WorkoutStreakGraphProps {
   totalWorkouts?: number;
   days?: Record<string, DailyActivityRecord>;
   todayKey?: string;
+  graphHeight?: number;
 }
 
 export const WorkoutStreakGraph: React.FC<WorkoutStreakGraphProps> = ({
@@ -47,7 +48,10 @@ export const WorkoutStreakGraph: React.FC<WorkoutStreakGraphProps> = ({
   totalWorkouts = 0,
   days = {},
   todayKey,
+  graphHeight = GH,
 }) => {
+  const gh = graphHeight;
+  const uh = gh - PT - PB;
   const effectiveTodayKey = todayKey || getLocalDateKey();
   const todayDateObj = useMemo(() => parseLocalDateKey(effectiveTodayKey), [effectiveTodayKey]);
   const [tf, setTf] = useState<TF>('W');
@@ -71,7 +75,7 @@ export const WorkoutStreakGraph: React.FC<WorkoutStreakGraphProps> = ({
 
   const pts  = data.map((d, i) => ({
     x: data.length > 1 ? (i / (data.length - 1)) * GW : GW / 2,
-    y: PT + UH * (1 - d.value),
+    y: PT + uh * (1 - d.value),
     ...d,
   }));
 
@@ -84,7 +88,7 @@ export const WorkoutStreakGraph: React.FC<WorkoutStreakGraphProps> = ({
     return `${p} C ${cx1} ${prev.y}, ${cx2} ${pt.y}, ${pt.x} ${pt.y}`;
   }, '');
 
-  const baseY   = PT + UH;
+  const baseY   = PT + uh;
   const areaPath = `${linePath} L ${pts[pts.length - 1].x} ${baseY} L ${pts[0].x} ${baseY} Z`;
 
   const selPt   = pts[selected] ?? pts[0];
@@ -138,7 +142,7 @@ export const WorkoutStreakGraph: React.FC<WorkoutStreakGraphProps> = ({
       </View>
 
       {/* Graph */}
-      <Svg width={GW} height={GH} style={styles.svg}>
+      <Svg width={GW} height={gh} style={styles.svg}>
         <Defs>
           <SvgGrad id="fill" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0%"   stopColor="#FF5E1E" stopOpacity="0.35" />
@@ -168,7 +172,7 @@ export const WorkoutStreakGraph: React.FC<WorkoutStreakGraphProps> = ({
               {/* Touch target */}
               <Rect
                 x={pt.x - 18} y={0}
-                width={36} height={GH}
+                width={36} height={gh}
                 fill="transparent"
                 onPress={() => handleNode(i)}
               />
@@ -184,7 +188,7 @@ export const WorkoutStreakGraph: React.FC<WorkoutStreakGraphProps> = ({
               />
               {/* X-axis label */}
               <SvgText
-                x={pt.x} y={GH - 4}
+                x={pt.x} y={gh - 4}
                 textAnchor="middle"
                 fontSize={isSel ? '9.5' : '8.5'}
                 fontWeight={isSel ? '800' : '500'}

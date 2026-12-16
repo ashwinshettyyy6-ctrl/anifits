@@ -47,13 +47,24 @@ const FRAG_SRC = `
     vec3 L2 = normalize(vec3(-0.65, 0.35, -0.45));
     vec3 V = normalize(uCameraPos - vWorldPos);
 
-    float diff1 = max(dot(N, L1), 0.0);
-    float cel = smoothstep(0.12, 0.48, diff1) * 0.55 + diff1 * 0.45;
-    float diff2 = max(dot(N, L2), 0.0) * 0.30;
-    float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * 0.45;
+    float ndl = dot(N, L1);
+    float band1 = smoothstep(-0.06, 0.10, ndl);
+    float band2 = smoothstep(0.42, 0.56, ndl);
+    float cel = band1 * 0.42 + band2 * 0.28 + max(ndl, 0.0) * 0.30;
 
-    vec3 base = uColor * (uAmbientBoost + cel * 0.52 + diff2)
-              + uRimColor * (rim + uEmissive * 0.75);
+    float hemi = N.y * 0.5 + 0.5;
+    vec3 shadowTint = mix(vec3(0.48, 0.50, 0.62), vec3(0.86, 0.88, 0.96), hemi);
+    float fill = max(dot(N, L2), 0.0) * 0.30;
+
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+    float rim = smoothstep(0.28, 0.78, fresnel) * 0.52;
+    vec3 H = normalize(L1 + V);
+    float spec = pow(max(dot(N, H), 0.0), 34.0) * 0.22;
+
+    vec3 base = uColor * (uAmbientBoost * shadowTint + cel * 0.56 + fill)
+              + uRimColor * (rim + uEmissive * 0.85)
+              + vec3(1.0, 0.98, 0.95) * spec;
+    base = base / (base + vec3(0.18)) * 1.16;
     gl_FragColor = vec4(clamp(base, 0.0, 1.0), 1.0);
   }
 `;
@@ -276,8 +287,21 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
       torso.add(head);
 
       reg(addPart(head, new THREE.SphereGeometry(0.115, 16, 14), bodyColor, [0, 0.11, 0]));
-      // Visor strip facing +Z so orientation is always unambiguous
-      reg(addPart(head, new THREE.BoxGeometry(0.14, 0.04, 0.05), accent, [0, 0.12, 0.095], undefined, 0.65, 0.5));
+      // Pixelated "Deal With It" specs facing +Z
+      const sp = 0.014;
+      const specBlack: [number, number, number] = [0.04, 0.04, 0.05];
+      const specGlint: [number, number, number] = [0.96, 0.96, 0.98];
+      const specZ = 0.115;
+      reg(addPart(head, new THREE.BoxGeometry(14 * sp, 1.1 * sp, sp), specBlack, [0, 0.132 + 1.4 * sp, specZ], undefined, 0.0, 0.2));
+      for (const side of [-1, 1]) {
+        reg(addPart(head, new THREE.BoxGeometry(5.2 * sp, 1.05 * sp, sp), specBlack, [side * 4.0 * sp, 0.132 + 0.4 * sp, specZ], undefined, 0.0, 0.2));
+        reg(addPart(head, new THREE.BoxGeometry(4.0 * sp, 1.05 * sp, sp), specBlack, [side * 3.8 * sp, 0.132 - 0.6 * sp, specZ], undefined, 0.0, 0.2));
+        reg(addPart(head, new THREE.BoxGeometry(2.8 * sp, 0.95 * sp, sp), specBlack, [side * 3.6 * sp, 0.132 - 1.55 * sp, specZ], undefined, 0.0, 0.2));
+        reg(addPart(head, new THREE.BoxGeometry(0.9 * sp, 0.9 * sp, sp * 0.4), specGlint, [side * 4.8 * sp - 0.8 * sp, 0.132 + 0.45 * sp, specZ + sp * 0.45], undefined, 0.45, 0.6));
+        reg(addPart(head, new THREE.BoxGeometry(0.9 * sp, 0.9 * sp, sp * 0.4), specGlint, [side * 4.0 * sp - 0.2 * sp, 0.132 - 0.45 * sp, specZ + sp * 0.45], undefined, 0.45, 0.6));
+        reg(addPart(head, new THREE.BoxGeometry(0.9 * sp, 0.9 * sp, sp * 0.4), specGlint, [side * 3.2 * sp + 0.4 * sp, 0.132 - 1.3 * sp, specZ + sp * 0.45], undefined, 0.45, 0.6));
+        reg(addPart(head, new THREE.BoxGeometry(0.8 * sp, 0.9 * sp, 9 * sp), specBlack, [side * 6.6 * sp, 0.132 + 1.3 * sp, specZ - 4.5 * sp], undefined, 0.0, 0.2));
+      }
 
       // Arms (shoulder pivot at y = +0.38, x = ±0.20)
       const makeArm = (side: 1 | -1) => {

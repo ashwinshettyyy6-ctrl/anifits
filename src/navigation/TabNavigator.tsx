@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet, Platform, Alert } from 'react-native';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -8,16 +8,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // Screens
 import HomeScreen from '../screens/main/HomeScreen';
 import TrainScreen from '../screens/main/TrainScreen';
+import RunningScreen from '../screens/main/RunningScreen';
 import CalorieTrackerScreen from '../screens/main/CalorieTrackerScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
-import ExerciseSessionScreen, { TempoOption, BossSessionConfig } from '../screens/workout/ExerciseSessionScreen';
+import ExerciseSessionScreen, { TempoOption } from '../screens/workout/ExerciseSessionScreen';
 import RecoveryCheckInScreen from '../screens/workout/RecoveryCheckInScreen';
-import CompletionScreen, { BossCompletionResult } from '../screens/workout/CompletionScreen';
+import CompletionScreen from '../screens/workout/CompletionScreen';
 import { PlanExercise } from '../constants/trainingPlans';
-import { getBossById } from '../constants/bosses';
-import { recordArcSessionCompletion } from '../services/arcService';
 import { useAuth } from '../contexts/AuthContext';
 import { useAgeBand } from '../services/ageService';
+import { awardWorkoutAuraPoints } from '../services/auraService';
 import { DEFAULT_CHARACTER_ID, getCharacterById, getDefaultCharacter } from '../constants/characters';
 
 const TAB_COLORS = {
@@ -32,6 +32,7 @@ const TAB_COLORS = {
 export type MainTabParamList = {
   Home: undefined;
   Train: { workoutId?: string; dayIndex?: number } | undefined;
+  Running: undefined;
   Calories: undefined;
   Profile: undefined;
 };
@@ -45,8 +46,6 @@ export type MainStackParamList = {
     initialExerciseIndex?: number;
     defaultTempo?: TempoOption;
     restSecondsOverride?: number;
-    arcId?: string;
-    boss?: BossSessionConfig;
     workoutId?: string;
   } | undefined;
   Completion: {
@@ -68,7 +67,6 @@ export type MainStackParamList = {
     currentLevel?: number;
     leveledUp?: boolean;
     xpPersistenceFailed?: boolean;
-    bossResult?: BossCompletionResult;
   } | undefined;
   RecoveryCheckIn: undefined;
 };
@@ -76,7 +74,7 @@ export type MainStackParamList = {
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<MainStackParamList>();
 
-type TabRouteName = 'Home' | 'Train' | 'Calories' | 'Profile';
+type TabRouteName = 'Home' | 'Train' | 'Running' | 'Calories' | 'Profile';
 
 interface TabIconProps {
   name: TabRouteName;
@@ -105,6 +103,32 @@ const TabVectorIcon: React.FC<TabIconProps> = ({ name, focused }) => {
             strokeLinecap="round"
             strokeLinejoin="round"
           />
+        )}
+        {name === 'Running' && (
+          <>
+            {/* Tilted running sneaker inspired by reference */}
+            <Path
+              d="M6.2 10.2C5.2 9.2 5.6 7.4 7.1 6.7L9.6 5.6C10.5 5.2 11.4 5.7 11.9 6.5C12.5 7.4 13.7 7.6 14.6 7.1L15.4 6.6L17.9 12.6C19.5 13.6 20.6 14.8 20.8 16.3C21 17.5 20.1 18.4 18.9 18.4C14.8 18.4 11.8 16.8 8.9 13.8L6.2 10.2Z"
+              stroke={stroke}
+              strokeWidth={1.7}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {/* Sole curve & heel counter */}
+            <Path
+              d="M7.2 11.8C10.1 14.8 13.5 16.4 19.6 16.4M8.8 6.4C10.1 7.8 10.2 9.8 9.2 11.2M14.3 9.2l1.6-.7M15.3 11.2l1.6-.7"
+              stroke={stroke}
+              strokeWidth={1.5}
+              strokeLinecap="round"
+            />
+            {/* Speed lines & ground */}
+            <Path
+              d="M3 13.5h3M2.5 16h2.2M8.5 19.5h10.5"
+              stroke={stroke}
+              strokeWidth={1.6}
+              strokeLinecap="round"
+            />
+          </>
         )}
         {name === 'Calories' && (
           <>
@@ -182,6 +206,15 @@ export const BottomTabNavigator: React.FC = () => {
           ),
         }}
       />
+      <Tab.Screen
+        name="Running"
+        component={RunningScreen}
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <TabVectorIcon name="Running" focused={focused} />
+          ),
+        }}
+      />
       {!isMinor && (
         <Tab.Screen
           name="Calories"
@@ -208,7 +241,7 @@ export const BottomTabNavigator: React.FC = () => {
 
 // Tempo workout session modal wrapper
 const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
-  const { profile, completeWorkoutSession, completeBossChallenge } = useAuth();
+  const { profile, completeWorkoutSession } = useAuth();
   const params = route.params || {};
   const charId = params.characterId || profile?.selected_character_id || DEFAULT_CHARACTER_ID;
   const sessionIdRef = useRef<string>(`ws_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
@@ -222,7 +255,6 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
       initialExerciseIndex={params.initialExerciseIndex}
       defaultTempo={params.defaultTempo}
       restSecondsOverride={params.restSecondsOverride}
-      boss={params.boss}
       onBack={() => navigation.goBack()}
       onComplete={async (summary) => {
         if (submittedRef.current) return;
@@ -234,18 +266,20 @@ const WorkoutSessionModalScreen: React.FC<{ navigation: any; route: any }> = ({ 
           sessionId: sessionIdRef.current,
         });
 
-        if (params.boss && summary.bossDefeated) {
-          const bossDef = getBossById(params.boss.id);
-          if (bossDef) {
-            await completeBossChallenge(bossDef);
-          }
-        }
-
-        if (params.arcId && summary.allExercisesHadCompletedSet) {
-          await recordArcSessionCompletion(params.arcId);
-        }
+        const auraRes = await awardWorkoutAuraPoints(
+          completionResult.todayKey,
+          completionResult.trainingStreak
+        );
 
         navigation.navigate('MainTabs', { screen: 'Train' });
+
+        if (auraRes.totalAdded > 0) {
+          const msg =
+            auraRes.bonusAdded > 0
+              ? `+${auraRes.dailyAdded} Daily Aura Points\n+${auraRes.bonusAdded} Bonus Aura Points (6-Day Streak!)\n\nTotal Aura Points: ${auraRes.totalPoints}`
+              : `+${auraRes.dailyAdded} Aura Points for completing today's workout!\n\nTotal Aura Points: ${auraRes.totalPoints}`;
+          Alert.alert('🔥 Aura Points Earned!', msg, [{ text: 'Awesome' }]);
+        }
       }}
     />
   );

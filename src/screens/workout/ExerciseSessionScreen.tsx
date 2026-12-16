@@ -12,27 +12,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ALL_CHARACTERS, DEFAULT_CHARACTER_ID, getCharacterById } from '../../constants/characters';
 import { PlanExercise } from '../../constants/trainingPlans';
-import { BossDifficulty } from '../../constants/bosses';
 import { TEMPO_OPTIONS, TEMPO_PRESETS, TempoOption, getTempoRepSeconds } from '../../constants/tempo';
 import { useExerciseAnimation } from '../../animations/useExerciseAnimation';
 import Mannequin3DViewer from '../../components/Mannequin3DViewer';
-import ProgressBar from '../../components/ProgressBar';
-import { useAuth } from '../../contexts/AuthContext';
-import { getLevelProgress } from '../../services/progressionService';
-import { useCosmetics } from '../../services/cosmeticsService';
 
 export type { TempoOption };
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-export interface BossSessionConfig {
-  id: string;
-  name: string;
-  emoji: string;
-  accent: string;
-  totalHp: number;
-  mode: BossDifficulty;
-}
 
 export interface ExerciseSessionSummary {
   exerciseName: string;
@@ -40,7 +26,6 @@ export interface ExerciseSessionSummary {
   totalReps: number;
   totalSets: number;
   durationSeconds: number;
-  bossDefeated?: boolean;
   allExercisesHadCompletedSet?: boolean;
 }
 
@@ -51,7 +36,6 @@ export interface ExerciseSessionScreenProps {
   initialExerciseIndex?: number;
   defaultTempo?: TempoOption;
   restSecondsOverride?: number;
-  boss?: BossSessionConfig;
   onBack?: () => void;
   onComplete?: (summary: ExerciseSessionSummary) => void;
 }
@@ -89,7 +73,6 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
   splitTitle,
   initialExerciseIndex = 0,
   defaultTempo = 'normal',
-  boss,
   onBack,
   onComplete,
 }) => {
@@ -97,9 +80,6 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
     () => getCharacterById(characterId) || ALL_CHARACTERS[0],
     [characterId]
   );
-  const { profile } = useAuth();
-  const userLevel = getLevelProgress(profile?.total_xp ?? 0).level;
-  const { resolved: cosmetics } = useCosmetics(userLevel);
 
   const safeQueue = useMemo(() => (Array.isArray(exercises) ? exercises : []), [exercises]);
   const startIdx = Math.max(0, Math.min(initialExerciseIndex, Math.max(0, safeQueue.length - 1)));
@@ -117,12 +97,10 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
   const [currentReps, setCurrentReps] = useState<number>(0);
   const [holdRemaining, setHoldRemaining] = useState<number>(targetReps);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
-  const [bossDamage, setBossDamage] = useState<number>(0);
 
   const totalRepsRef = useRef<number>(0);
   const completedSetsRef = useRef<number>(0);
   const exercisesCompletedRef = useRef<number>(0);
-  const damageCommittedRef = useRef<number>(0);
   const finishedTriggeredRef = useRef<boolean>(false);
 
   const triggerHaptic = useCallback(async (type: 'rep' | 'transition' | 'click') => {
@@ -164,10 +142,6 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
   const handleExerciseFinished = useCallback(() => {
     completedSetsRef.current += totalSets;
     exercisesCompletedRef.current += 1;
-    if (boss) {
-      damageCommittedRef.current = Math.min(boss.totalHp, damageCommittedRef.current + targetReps);
-      setBossDamage(damageCommittedRef.current);
-    }
 
     const nextIdx = exerciseIdx + 1;
     if (nextIdx < safeQueue.length) {
@@ -181,7 +155,7 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
       triggerHaptic('transition');
       setStatus('completed');
     }
-  }, [boss, targetReps, totalSets, exerciseIdx, safeQueue, triggerHaptic]);
+  }, [totalSets, exerciseIdx, safeQueue, triggerHaptic]);
 
   const handleExerciseFinishedRef = useRef(handleExerciseFinished);
   handleExerciseFinishedRef.current = handleExerciseFinished;
@@ -202,19 +176,11 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
       totalRepsRef.current += 1;
       setCurrentReps(repsDone);
       triggerHaptic('rep');
-      if (boss) {
-        setBossDamage(Math.min(boss.totalHp, damageCommittedRef.current + repsDone));
-      }
     },
     onHoldTick: (elapsedSec) => {
       totalRepsRef.current += 1;
       const remaining = Math.max(0, targetReps - elapsedSec);
       setHoldRemaining(remaining);
-      if (boss) {
-        setBossDamage(
-          Math.min(boss.totalHp, damageCommittedRef.current + Math.min(targetReps, elapsedSec))
-        );
-      }
     },
     onComplete: () => {
       handleExerciseFinishedRef.current();
@@ -242,7 +208,6 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
         totalReps: totalRepsRef.current,
         totalSets: completedSetsRef.current,
         durationSeconds: elapsedSeconds,
-        bossDefeated: Boolean(boss && exercisesCompletedRef.current >= safeQueue.length && safeQueue.length > 0),
         allExercisesHadCompletedSet: exercisesCompletedRef.current >= safeQueue.length && safeQueue.length > 0,
       });
     }
@@ -287,26 +252,6 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
           <View style={{ width: 36 }} />
         </View>
 
-        {boss && (
-          <View style={styles.bossBarWrap}>
-            <View style={styles.bossBarHeader}>
-              <Text style={styles.bossBarName}>
-                {boss.emoji} {boss.name}
-              </Text>
-              <Text style={styles.bossBarHp}>
-                {Math.max(0, Math.ceil(boss.totalHp - bossDamage))} / {boss.totalHp} HP
-              </Text>
-            </View>
-            <ProgressBar
-              progress={Math.max(0, (boss.totalHp - bossDamage) / Math.max(1, boss.totalHp))}
-              color={boss.accent}
-              height={6}
-              trackColor="#141418"
-              animated={false}
-            />
-          </View>
-        )}
-
         <View style={styles.viewerWrap}>
           <Mannequin3DViewer
             character={character}
@@ -314,9 +259,7 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
             lockFootToFloor={resolvedMotion.clip?.lockFootToFloor ?? true}
             worldAnchor={resolvedMotion.clip?.worldAnchor ?? 'floorFeet'}
             equipmentProps={resolvedMotion.equipment.props}
-            viewportHeight={Math.round(SCREEN_HEIGHT * (boss ? 0.36 : 0.42))}
-            aura={cosmetics.aura}
-            arena={cosmetics.arena}
+            viewportHeight={Math.round(SCREEN_HEIGHT * 0.42)}
           />
         </View>
       </View>

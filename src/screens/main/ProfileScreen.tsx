@@ -12,6 +12,7 @@ import {
   Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOnboarding } from '../../contexts/OnboardingContext';
 import {
@@ -21,12 +22,8 @@ import {
   Character,
 } from '../../constants/characters';
 import { formatReadableDate, parseLocalDateKey } from '../../services/streakService';
-import { getLevelProgress } from '../../services/progressionService';
-import { AURAS, ARENAS, EMOTES } from '../../constants/unlocks';
-import { getAllAvailableTitles, useCosmetics } from '../../services/cosmeticsService';
-import { useBossState } from '../../services/bossService';
+import { useAuraPoints, getAuraFlameTier } from '../../services/auraService';
 import { useTrainingLocation, TrainingLocation } from '../../services/trainingLocationService';
-import XPCard from '../../components/XPCard';
 import LegalPolicyModal from '../../components/LegalPolicyModal';
 import { PolicyKey } from '../../constants/legalPolicies';
 
@@ -57,15 +54,9 @@ export const ProfileScreen: React.FC = () => {
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [filter, setFilter] = useState<'All' | 'Male' | 'Female'>('All');
   const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
-  const [cosmeticTab, setCosmeticTab] = useState<'Aura' | 'Arena' | 'Emote' | 'Title'>('Aura');
-
   const todayFormatted = formatReadableDate(parseLocalDateKey(todayKey));
-  const levelProgress = getLevelProgress(profile?.total_xp ?? 0);
-  const currentLevel = profile?.current_level && profile.current_level > 0
-    ? Math.max(profile.current_level, levelProgress.level)
-    : levelProgress.level;
-  const { earnedTitles: earnedBossTitleIds } = useBossState();
-  const { resolved: cosmetics, equipCosmetic } = useCosmetics(currentLevel, earnedBossTitleIds);
+  const { auraPoints } = useAuraPoints();
+  const auraTier = getAuraFlameTier(auraPoints);
   const { trainingLocation, saveTrainingLocation } = useTrainingLocation();
 
   const filteredCharacters = ALL_CHARACTERS.filter((c) => {
@@ -141,14 +132,11 @@ export const ProfileScreen: React.FC = () => {
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{character.anime.toUpperCase()}</Text>
               </View>
-              <View style={styles.titleBadge}>
-                <Text style={styles.titleBadgeText}>{cosmetics.title.name.toUpperCase()}</Text>
-              </View>
             </View>
           </View>
         </View>
 
-        {/* 4 Real Streak & Training Metrics Grid */}
+        {/* Streak & Workouts Metrics */}
         <View style={styles.statsGrid}>
           <View style={styles.statBox}>
             <Text style={styles.statNum}>{streakData.currentStreak}</Text>
@@ -158,126 +146,43 @@ export const ProfileScreen: React.FC = () => {
             <Text style={styles.statNum}>{streakData.trainingStreak}</Text>
             <Text style={styles.statLabel}>WORKOUTS</Text>
           </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statNum}>{streakData.longestStreak}</Text>
-            <Text style={styles.statLabel}>BEST</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statNum}>{streakData.totalWorkouts}</Text>
-            <Text style={styles.statLabel}>SESSIONS</Text>
-          </View>
         </View>
 
-        {/* Live XP & Level Progression Card */}
-        <XPCard
-          name={displayName}
-          archetype={`${character.name} · ${cosmetics.title.name} · ${levelProgress.totalXp} Total XP`}
-          level={currentLevel}
-          currentXp={levelProgress.xpIntoLevel}
-          nextLevelXp={levelProgress.xpNeededForNextLevel}
-          streakDays={streakData.currentStreak}
-          characterEmoji={character.silhouetteEmoji}
-          accentColor={character.accentColor}
-          style={{ marginBottom: 16 }}
-        />
-
-        {/* Customize Cosmetics */}
-        <View style={styles.customizeCard}>
-          <Text style={styles.customizeTitle}>Customize</Text>
-          <View style={styles.customizeTabs}>
-            {(['Aura', 'Arena', 'Emote', 'Title'] as const).map((tab) => (
-              <TouchableOpacity
-                key={tab}
-                style={[styles.customizeTab, cosmeticTab === tab && styles.customizeTabActive]}
-                onPress={() => setCosmeticTab(tab)}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.customizeTabText, cosmeticTab === tab && styles.customizeTabTextActive]}>
-                  {tab}
-                </Text>
-              </TouchableOpacity>
-            ))}
+        {/* Aura Points Card with 5-tier glowing Aura Fire */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() =>
+            Alert.alert(
+              'Aura Points',
+              `${auraTier.tierName}\n\n• +10 Aura Points for completing each day's workout\n• +25 Bonus Aura Points every 6-day streak\n\nTotal Aura Points: ${auraPoints}`
+            )
+          }
+          style={[styles.auraCard, { borderColor: `${auraTier.color}55` }]}
+        >
+          <View
+            style={[
+              styles.auraFireWrap,
+              {
+                backgroundColor: `${auraTier.color}18`,
+                shadowColor: auraTier.color,
+              },
+            ]}
+          >
+            <Svg width={36} height={40} viewBox="0 0 24 26">
+              <Path
+                d="M12.5 1.5C12.5 1.5 17.5 6.2 17.5 11.4C17.5 12.6 17.2 13.7 16.6 14.6C17.9 13.8 18.8 12.2 18.8 10.3C20.5 12.1 21 14.4 21 16.2C21 21.1 17 24.5 12 24.5C7 24.5 3 21.1 3 16.2C3 12.6 5.2 9.4 7.7 7.1C7.4 8.6 7.8 9.9 8.7 10.8C8.3 7.6 10.2 4.1 12.5 1.5Z"
+                fill={`${auraTier.color}40`}
+                stroke={auraTier.color}
+                strokeWidth={1.8}
+                strokeLinejoin="round"
+              />
+            </Svg>
           </View>
-          <View style={styles.customizeList}>
-            {(cosmeticTab === 'Aura'
-              ? AURAS.map((item) => ({
-                  id: item.id,
-                  name: item.name,
-                  unlockLevel: item.unlockLevel,
-                  isEquipped: cosmetics.aura.id === item.id,
-                  onEquip: () => equipCosmetic({ auraId: item.id }),
-                }))
-              : cosmeticTab === 'Arena'
-              ? ARENAS.map((item) => ({
-                  id: item.id,
-                  name: item.name,
-                  unlockLevel: item.unlockLevel,
-                  isEquipped: cosmetics.arena.id === item.id,
-                  onEquip: () => equipCosmetic({ arenaId: item.id }),
-                }))
-              : cosmeticTab === 'Emote'
-              ? EMOTES.map((item) => ({
-                  id: item.id,
-                  name: item.name,
-                  unlockLevel: item.unlockLevel,
-                  isEquipped: cosmetics.emote.id === item.id,
-                  onEquip: () => equipCosmetic({ emoteId: item.id }),
-                }))
-              : getAllAvailableTitles(earnedBossTitleIds).map((item) => ({
-                  id: item.id,
-                  name: item.name,
-                  unlockLevel: item.unlockLevel,
-                  isEquipped: cosmetics.title.id === item.id,
-                  onEquip: () => equipCosmetic({ titleId: item.id }),
-                }))
-            ).map((entry) => {
-              const unlocked = currentLevel >= entry.unlockLevel;
-              return (
-                <TouchableOpacity
-                  key={entry.id}
-                  disabled={!unlocked}
-                  onPress={entry.onEquip}
-                  activeOpacity={0.8}
-                  style={[
-                    styles.cosmeticRow,
-                    entry.isEquipped && styles.cosmeticRowActive,
-                    !unlocked && styles.cosmeticRowLocked,
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.cosmeticName, !unlocked && styles.cosmeticNameLocked]}>
-                      {entry.name}
-                    </Text>
-                    <Text style={styles.cosmeticMeta}>
-                      {unlocked ? (entry.isEquipped ? 'Equipped' : 'Tap to equip') : `Unlocks at level ${entry.unlockLevel}`}
-                    </Text>
-                  </View>
-                  {entry.isEquipped && <Text style={styles.cosmeticEquippedTag}>ACTIVE</Text>}
-                </TouchableOpacity>
-              );
-            })}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.auraLabel}>AURA POINTS</Text>
+            <Text style={[styles.auraValue, { color: auraTier.color }]}>{auraPoints}</Text>
           </View>
-        </View>
-
-        {/* Today's Visit + Training Streak Check */}
-        <View style={styles.dailyStatusCard}>
-          <View style={styles.dailyStatusHeader}>
-            <Text style={styles.dailyStatusTitle}>TODAY</Text>
-            <Text style={styles.dailyStatusDate}>{todayFormatted}</Text>
-          </View>
-          <View style={styles.dailyStatusRow}>
-            <View style={styles.dailyStatusPillDone}>
-              <Text style={styles.dailyStatusPillDoneText}>Visited</Text>
-            </View>
-            <View style={streakData.trainedToday ? styles.dailyStatusPillDone : styles.dailyStatusPillPending}>
-              <Text style={streakData.trainedToday ? styles.dailyStatusPillDoneText : styles.dailyStatusPillPendingText}>
-                {streakData.trainedToday
-                  ? `Trained (${streakData.workoutsToday})`
-                  : 'Train Today'}
-              </Text>
-            </View>
-          </View>
-        </View>
+        </TouchableOpacity>
 
         {/* Action Buttons */}
         <View style={styles.menuList}>
@@ -1028,6 +933,45 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
+  },
+  auraCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 18,
+    gap: 14,
+  },
+  auraFireWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.75,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  auraLabel: {
+    color: COLORS.textSecondary,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    marginBottom: 2,
+  },
+  auraValue: {
+    fontSize: 28,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+    marginBottom: 2,
+  },
+  auraSub: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
   },
 });
 

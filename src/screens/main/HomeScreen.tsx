@@ -9,9 +9,11 @@ import {
   Image,
   Dimensions,
   Platform,
+  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import WorkoutStreakGraph from '../../components/WorkoutStreakGraph';
 import {
   ALL_CHARACTERS,
   getCharacterById,
@@ -99,6 +101,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
   const userName = profile?.display_name || character.name.split(' ')[0];
   const flameColor = getStreakFlameColor(streakData.currentStreak);
+  const [streakGraphVisible, setStreakGraphVisible] = useState(false);
 
   const handleStartWorkout = (exItem?: PlanExercise) => {
     const queue = exItem ? [exItem] : dayWorkouts;
@@ -142,7 +145,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             </View>
           </TouchableOpacity>
           <View style={styles.headerActions}>
-            <View
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setStreakGraphVisible(true)}
               style={[
                 styles.streakFlameBadge,
                 {
@@ -162,7 +167,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               <Text style={[styles.streakFlameNumber, { color: flameColor }]}>
                 {streakData.currentStreak}
               </Text>
-            </View>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -272,7 +277,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                   key={`${workout.name}-${idx}`}
                   style={styles.workoutCard}
                   activeOpacity={0.8}
-                  onPress={() => navigation?.navigate?.('Train', { dayIndex: selectedDayIdx })}
+                  onPress={() => handleStartWorkout(workout)}
                 >
                   <View style={styles.workoutThumbnail}>
                     <Text style={styles.workoutThumbIcon}>
@@ -294,6 +299,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           )}
         </View>
       </ScrollView>
+
+      <Modal
+        visible={streakGraphVisible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setStreakGraphVisible(false)}
+      >
+        <View style={[styles.streakFullScreen, { paddingTop: Math.max(insets.top + 12, 24), paddingBottom: Math.max(insets.bottom + 16, 24) }]}>
+          <View style={styles.streakModalHeader}>
+            <TouchableOpacity
+              onPress={() => setStreakGraphVisible(false)}
+              style={styles.streakModalClose}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.streakModalCloseText}>‹</Text>
+            </TouchableOpacity>
+            <Text style={styles.streakModalTitle}>Workout Streak</Text>
+            <View style={{ width: 38 }} />
+          </View>
+          <View style={styles.streakFullBody}>
+            <WorkoutStreakGraph
+              currentStreak={streakData.currentStreak}
+              totalWorkouts={streakData.totalWorkouts}
+              days={streakData.days}
+              todayKey={todayKey}
+              graphHeight={220}
+            />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -486,12 +521,12 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accent,
   },
   dateCardTrained: {
-    backgroundColor: 'rgba(52, 199, 89, 0.2)',
-    borderColor: 'rgba(52, 199, 89, 0.45)',
+    backgroundColor: 'rgba(52, 199, 89, 0.35)',
+    borderColor: '#34C759',
   },
   dateCardMissed: {
-    backgroundColor: '#24242C',
-    borderColor: '#32323C',
+    backgroundColor: '#3A3A46',
+    borderColor: '#525262',
   },
   dateCardFutureSelected: {
     backgroundColor: COLORS.accent,
@@ -663,6 +698,42 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
     fontSize: 14,
     fontWeight: '800',
+  },
+  streakFullScreen: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: 18,
+  },
+  streakFullBody: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  streakModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  streakModalTitle: {
+    color: COLORS.text,
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  streakModalClose: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  streakModalCloseText: {
+    color: COLORS.text,
+    fontSize: 22,
+    fontWeight: '700',
+    marginTop: -2,
   },
 });
 
