@@ -83,6 +83,11 @@ export function inferExerciseEquipment(
     n.includes('floor') ||
     n.includes('mat') ||
     canonicalId === 'plank-hold' ||
+    canonicalId === 'plank-tap' ||
+    canonicalId === 'bird-dog' ||
+    canonicalId === 'dead-bug' ||
+    canonicalId === 'flutter-kicks' ||
+    canonicalId === 'prone-back-ext' ||
     canonicalId === 'sit-up' ||
     canonicalId === 'glute-bridge' ||
     canonicalId === 'stretch-hold' ||

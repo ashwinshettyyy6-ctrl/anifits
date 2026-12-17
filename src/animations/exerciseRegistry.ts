@@ -29,6 +29,11 @@ import {
   sitUpClip,
   legRaiseClip,
   mountainClimberClip,
+  plankTapClip,
+  birdDogClip,
+  deadBugClip,
+  flutterKicksClip,
+  proneBackExtClip,
   abRolloutClip,
   rotationChopClip,
 } from './clips/core';
@@ -36,6 +41,8 @@ import {
   jumpingJackClip,
   broadJumpClip,
   burpeeClip,
+  rowingErgClip,
+  sledPushClip,
   plankHoldClip,
   wallSitHoldClip,
   stretchHoldClip,
@@ -75,11 +82,18 @@ const CLIP_LIBRARY: Partial<Record<CanonicalClipId, ExerciseClip>> = {
   'sit-up': sitUpClip,
   'leg-raise': legRaiseClip,
   'mountain-climber': mountainClimberClip,
+  'plank-tap': plankTapClip,
+  'bird-dog': birdDogClip,
+  'dead-bug': deadBugClip,
+  'flutter-kicks': flutterKicksClip,
+  'prone-back-ext': proneBackExtClip,
   'ab-rollout': abRolloutClip,
   'rotation-chop': rotationChopClip,
   'jumping-jack': jumpingJackClip,
   'broad-jump': broadJumpClip,
   burpee: burpeeClip,
+  'rowing-erg': rowingErgClip,
+  'sled-push': sledPushClip,
   'plank-hold': plankHoldClip,
   'wall-sit-hold': wallSitHoldClip,
   'stretch-hold': stretchHoldClip,
@@ -93,6 +107,41 @@ const KEYWORD_RULES: Array<{
   unilateral?: boolean;
   keywords: string[];
 }> = [
+  {
+    canonicalId: 'plank-tap',
+    motionType: 'reps',
+    keywords: ['shoulder tap'],
+  },
+  {
+    canonicalId: 'bird-dog',
+    motionType: 'reps',
+    keywords: ['bird-dog'],
+  },
+  {
+    canonicalId: 'dead-bug',
+    motionType: 'reps',
+    keywords: ['dead bug'],
+  },
+  {
+    canonicalId: 'flutter-kicks',
+    motionType: 'reps',
+    keywords: ['flutter kick'],
+  },
+  {
+    canonicalId: 'prone-back-ext',
+    motionType: 'reps',
+    keywords: ['prone back extension'],
+  },
+  {
+    canonicalId: 'rowing-erg',
+    motionType: 'reps',
+    keywords: ['rowing interval', 'rowing round', 'rowing machine'],
+  },
+  {
+    canonicalId: 'sled-push',
+    motionType: 'gait',
+    keywords: ['sled push', 'prowler push'],
+  },
   // Holds & Stretches (static pose + subtle breathing)
   {
     canonicalId: 'wall-sit-hold',

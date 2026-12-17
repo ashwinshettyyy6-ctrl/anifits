@@ -175,7 +175,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         <TouchableOpacity
           style={styles.heroCard}
           activeOpacity={0.92}
-          onPress={() => handleStartWorkout()}
+          onPress={() => navigation?.navigate?.('Train')}
         >
           <View style={styles.heroContent}>
             <View style={styles.heroBadge}>

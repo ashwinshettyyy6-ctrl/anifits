@@ -390,3 +390,91 @@ export const carryGaitClip: ExerciseClip = {
     { t: 2.0, label: 'loop-end', pose: {}, ease: 'easeInOut' },
   ],
 };
+
+export const rowingErgClip = buildTwoRepClip({
+  id: 'rowing-erg',
+  name: 'Rowing Machine / Intervals',
+  lockFootToFloor: false,
+  worldAnchor: 'benchSeated',
+  basePose: {
+    ...NEUTRAL_POSE,
+    torsoRotX: 0.32,
+    headRotX: -0.22,
+    shoulderLRotX: -1.35,
+    elbowLRotX: -0.08,
+    shoulderRRotX: -1.35,
+    elbowRRotX: -0.08,
+    hipLRotX: -1.65,
+    kneeLRotX: 1.75,
+    ankleLRotX: -0.1,
+    hipRRotX: -1.65,
+    kneeRRotX: 1.75,
+    ankleRRotX: -0.1,
+  },
+  midEccentric: {
+    torsoRotX: 0.02,
+    shoulderLRotX: -0.75,
+    elbowLRotX: -0.82,
+    shoulderRRotX: -0.75,
+    elbowRRotX: -0.82,
+    hipLRotX: -1.5,
+    kneeLRotX: 0.85,
+    hipRRotX: -1.5,
+    kneeRRotX: 0.85,
+  },
+  bottom: {
+    torsoRotX: -0.22,
+    headRotX: 0.18,
+    shoulderLRotX: 0.15,
+    elbowLRotX: -1.65,
+    shoulderRRotX: 0.15,
+    elbowRRotX: -1.65,
+    hipLRotX: -1.35,
+    kneeLRotX: 0.18,
+    hipRRotX: -1.35,
+    kneeRRotX: 0.18,
+  },
+  jointRangesSummary: 'Seated Erg: Knee 1.75..0.18 | Torso +0.32..-0.22 | Row Pull -1.65 rad',
+});
+
+const SLED_BASE = {
+  ...NEUTRAL_POSE,
+  torsoRotX: 0.68,
+  headRotX: -0.45,
+  shoulderLRotX: -1.18,
+  elbowLRotX: -0.35,
+  shoulderRRotX: -1.18,
+  elbowRRotX: -0.35,
+  hipLRotX: -0.75,
+  kneeLRotX: 0.85,
+  ankleLRotX: -0.2,
+  hipRRotX: 0.25,
+  kneeRRotX: 0.15,
+  ankleRRotX: 0.18,
+};
+
+const SLED_MID = {
+  hipLRotX: 0.25,
+  kneeLRotX: 0.15,
+  ankleLRotX: 0.18,
+  hipRRotX: -0.75,
+  kneeRRotX: 0.85,
+  ankleRRotX: -0.2,
+};
+
+export const sledPushClip: ExerciseClip = {
+  id: 'sled-push',
+  name: 'Sled / Prowler Push',
+  motionType: 'gait',
+  lockFootToFloor: true,
+  worldAnchor: 'floorFeet',
+  basePose: SLED_BASE,
+  jointRangesSummary: 'Forward Drive (Torso 0.68, Arms -1.18) | Alternating Knee Drive 0.85 rad',
+  keyframes: [
+    { t: 0.0, label: 'drive-L', pose: {}, ease: 'easeInOut' },
+    { t: 0.5, label: 'drive-R', pose: SLED_MID, ease: 'easeInOut' },
+    { t: 1.0, label: 'drive-L-2', pose: {}, ease: 'easeInOut' },
+    { t: 1.5, label: 'drive-R-2', pose: SLED_MID, ease: 'easeInOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'easeInOut' },
+  ],
+};

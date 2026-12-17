@@ -135,43 +135,54 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation, route }) =
             TODAY · {activeDay.splitTitle.toUpperCase()}
           </Text>
 
-          <View style={styles.exerciseList}>
-            {allExercises.map((item, idx) => {
-              const rest = getExerciseRestInfo(item);
-              return (
-                <TouchableOpacity
-                  key={`${item.name}-${idx}`}
-                  style={styles.exerciseItem}
-                  activeOpacity={0.8}
-                  onPress={() => handleStartTraining(item)}
-                >
-                  <View style={styles.exerciseIconCircle}>
-                    <Text style={styles.exerciseIndex}>
-                      {String(idx + 1).padStart(2, '0')}
-                    </Text>
-                  </View>
-                  <View style={styles.exerciseMeta}>
-                    <Text style={styles.exerciseItemName}>{item.name}</Text>
-                    <Text style={styles.exerciseItemDetails}>
-                      {item.prescription} · {rest.label}
-                    </Text>
-                  </View>
-                  <View style={styles.checkPill}>
-                    <Text style={styles.checkText}>Start</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          {allExercises.length === 0 ? (
+            <View style={styles.restDayCard}>
+              <Text style={styles.restDayTitle}>Rest & Recovery Day</Text>
+              <Text style={styles.restDaySub}>
+                No strength session today. Take a recovery stretch or check the Running tab.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.exerciseList}>
+              {allExercises.map((item, idx) => {
+                const rest = getExerciseRestInfo(item);
+                return (
+                  <TouchableOpacity
+                    key={`${item.name}-${idx}`}
+                    style={styles.exerciseItem}
+                    activeOpacity={0.8}
+                    onPress={() => handleStartTraining(item)}
+                  >
+                    <View style={styles.exerciseIconCircle}>
+                      <Text style={styles.exerciseIndex}>
+                        {String(idx + 1).padStart(2, '0')}
+                      </Text>
+                    </View>
+                    <View style={styles.exerciseMeta}>
+                      <Text style={styles.exerciseItemName}>{item.name}</Text>
+                      <Text style={styles.exerciseItemDetails}>
+                        {item.prescription} · {rest.label}
+                      </Text>
+                    </View>
+                    <View style={styles.checkPill}>
+                      <Text style={styles.checkText}>Start</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
         </View>
 
-        <TouchableOpacity
-          style={styles.startTrainingButton}
-          onPress={() => handleStartTraining()}
-          activeOpacity={0.88}
-        >
-          <Text style={styles.startTrainingButtonText}>Start {activeDay.splitTitle}</Text>
-        </TouchableOpacity>
+        {allExercises.length > 0 && (
+          <TouchableOpacity
+            style={styles.startTrainingButton}
+            onPress={() => handleStartTraining()}
+            activeOpacity={0.88}
+          >
+            <Text style={styles.startTrainingButtonText}>Start {activeDay.splitTitle}</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
     </View>
   );
@@ -314,6 +325,24 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '900',
     letterSpacing: 0.3,
+  },
+  restDayCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  restDayTitle: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  restDaySub: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
   },
 });
 

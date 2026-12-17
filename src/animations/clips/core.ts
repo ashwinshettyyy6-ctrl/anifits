@@ -196,3 +196,153 @@ export const rotationChopClip = buildTwoRepClip({
   },
   jointRangesSummary: 'Torso rotation -0.48..+0.52 | Shoulder diagonal -1.55..-0.55 rad',
 });
+
+export const plankTapClip: ExerciseClip = {
+  id: 'plank-tap',
+  name: 'Plank Shoulder Taps',
+  motionType: 'reps',
+  lockFootToFloor: true,
+  worldAnchor: 'floorFeet',
+  basePose: MC_BASE,
+  jointRangesSummary: 'High Plank: Alternating hand-to-shoulder tap (Elbow -1.85, Shoulder -0.45)',
+  keyframes: [
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.45, label: 'tap-L', pose: { shoulderLRotX: -0.55, shoulderLRotZ: -0.22, elbowLRotX: -1.85, torsoRotY: -0.06 }, ease: 'easeInOut' },
+    { t: 0.95, label: 'return-L', pose: {}, ease: 'easeInOut' },
+    { t: 1.45, label: 'tap-R', pose: { shoulderRRotX: -0.55, shoulderRRotZ: 0.22, elbowRRotX: -1.85, torsoRotY: 0.06 }, ease: 'easeInOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'easeInOut' },
+  ],
+};
+
+const BIRD_DOG_BASE = {
+  ...NEUTRAL_POSE,
+  pelvisRotX: 1.46,
+  torsoRotX: 0.04,
+  headRotX: -0.95,
+  shoulderLRotX: -1.5,
+  elbowLRotX: -0.06,
+  shoulderRRotX: -1.5,
+  elbowRRotX: -0.06,
+  hipLRotX: -1.48,
+  kneeLRotX: 1.52,
+  hipRRotX: -1.48,
+  kneeRRotX: 1.52,
+};
+
+export const birdDogClip: ExerciseClip = {
+  id: 'bird-dog',
+  name: 'Bird-Dog',
+  motionType: 'reps',
+  lockFootToFloor: true,
+  worldAnchor: 'floorFeet',
+  basePose: BIRD_DOG_BASE,
+  jointRangesSummary: 'Quadruped: Alternating opposite arm (-2.85) + leg (+0.10) extension',
+  keyframes: [
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.45, label: 'extend-LR', pose: { shoulderLRotX: -2.85, hipRRotX: 0.1, kneeRRotX: 0.08 }, ease: 'easeOut' },
+    { t: 0.55, label: 'hold-LR', pose: { shoulderLRotX: -2.85, hipRRotX: 0.1, kneeRRotX: 0.08 }, ease: 'smoothstep' },
+    { t: 0.95, label: 'return-LR', pose: {}, ease: 'easeInOut' },
+    { t: 1.45, label: 'extend-RL', pose: { shoulderRRotX: -2.85, hipLRotX: 0.1, kneeLRotX: 0.08 }, ease: 'easeOut' },
+    { t: 1.55, label: 'hold-RL', pose: { shoulderRRotX: -2.85, hipLRotX: 0.1, kneeLRotX: 0.08 }, ease: 'smoothstep' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'easeInOut' },
+  ],
+};
+
+const DEAD_BUG_BASE = {
+  ...NEUTRAL_POSE,
+  pelvisRotX: -1.54,
+  torsoRotX: 0.02,
+  headRotX: 0.12,
+  shoulderLRotX: -1.54,
+  elbowLRotX: -0.08,
+  shoulderRRotX: -1.54,
+  elbowRRotX: -0.08,
+  hipLRotX: -1.52,
+  kneeLRotX: 1.52,
+  hipRRotX: -1.52,
+  kneeRRotX: 1.52,
+};
+
+export const deadBugClip: ExerciseClip = {
+  id: 'dead-bug',
+  name: 'Dead Bug',
+  motionType: 'reps',
+  lockFootToFloor: false,
+  worldAnchor: 'matSupine',
+  basePose: DEAD_BUG_BASE,
+  jointRangesSummary: 'Supine Mat: Alternating opposite arm (-2.85) + leg (-0.25) reach',
+  keyframes: [
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.45, label: 'reach-LR', pose: { shoulderLRotX: -2.82, hipRRotX: -0.25, kneeRRotX: 0.15 }, ease: 'easeInOut' },
+    { t: 0.95, label: 'return-LR', pose: {}, ease: 'easeOut' },
+    { t: 1.45, label: 'reach-RL', pose: { shoulderRRotX: -2.82, hipLRotX: -0.25, kneeLRotX: 0.15 }, ease: 'easeInOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'easeOut' },
+  ],
+};
+
+const FLUTTER_BASE = {
+  ...NEUTRAL_POSE,
+  pelvisRotX: -1.54,
+  torsoRotX: 0.04,
+  headRotX: 0.18,
+  shoulderLRotX: -0.15,
+  shoulderLRotZ: 0.18,
+  shoulderRRotX: -0.15,
+  shoulderRRotZ: -0.18,
+  hipLRotX: -0.35,
+  kneeLRotX: 0.08,
+  hipRRotX: -0.15,
+  kneeRRotX: 0.08,
+};
+
+export const flutterKicksClip: ExerciseClip = {
+  id: 'flutter-kicks',
+  name: 'Flutter Kicks',
+  motionType: 'reps',
+  lockFootToFloor: false,
+  worldAnchor: 'matSupine',
+  basePose: FLUTTER_BASE,
+  jointRangesSummary: 'Supine Mat: Alternating straight-leg kicks (-0.15..-0.55 rad)',
+  keyframes: [
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.45, label: 'kick-1', pose: { hipLRotX: -0.15, hipRRotX: -0.55 }, ease: 'easeInOut' },
+    { t: 0.95, label: 'kick-2', pose: {}, ease: 'easeInOut' },
+    { t: 1.45, label: 'kick-3', pose: { hipLRotX: -0.15, hipRRotX: -0.55 }, ease: 'easeInOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'easeInOut' },
+  ],
+};
+
+export const proneBackExtClip = buildTwoRepClip({
+  id: 'prone-back-ext',
+  name: 'Prone Back Extensions',
+  lockFootToFloor: false,
+  worldAnchor: 'matSupine',
+  basePose: {
+    ...NEUTRAL_POSE,
+    pelvisRotX: 1.54,
+    torsoRotX: 0.0,
+    headRotX: -0.25,
+    shoulderLRotX: -0.65,
+    shoulderLRotZ: 0.45,
+    elbowLRotX: -1.4,
+    shoulderRRotX: -0.65,
+    shoulderRRotZ: -0.45,
+    elbowRRotX: -1.4,
+    hipLRotX: 0.02,
+    kneeLRotX: 0.06,
+    hipRRotX: 0.02,
+    kneeRRotX: 0.06,
+  },
+  midEccentric: {
+    torsoRotX: -0.18,
+    shoulderLRotX: 0.15,
+    shoulderRRotX: 0.15,
+  },
+  bottom: {
+    torsoRotX: -0.34,
+    headRotX: -0.15,
+    shoulderLRotX: 0.35,
+    shoulderRRotX: 0.35,
+  },
+  jointRangesSummary: 'Prone Mat: Thoracic extension 0.0..-0.34 rad | Scapular squeeze',
+});

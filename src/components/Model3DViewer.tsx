@@ -52,10 +52,12 @@ const VERT_SRC = `
   uniform mat3 uNormalMat;
   varying vec3 vNormal;
   varying vec3 vWorldPos;
+  varying vec3 vLocalPos;
   varying vec2 vUv;
   void main() {
     vec4 worldPos = uModel * vec4(aPosition, 1.0);
     vWorldPos = worldPos.xyz;
+    vLocalPos = aPosition;
     vNormal = normalize(uNormalMat * aNormal);
     vUv = aUv;
     gl_Position = uProjView * worldPos;
@@ -66,6 +68,7 @@ const FRAG_SRC = `
   precision mediump float;
   varying vec3 vNormal;
   varying vec3 vWorldPos;
+  varying vec3 vLocalPos;
   varying vec2 vUv;
   uniform sampler2D uTex;
   uniform vec3 uColor;
@@ -73,6 +76,7 @@ const FRAG_SRC = `
   uniform vec3 uCameraPos;
   uniform float uEmissive;
   uniform float uAmbientBoost;
+  uniform vec4 uFaceBlur;
   void main() {
     vec3 N = normalize(vNormal);
     vec3 L1 = normalize(vec3(2.2, 3.8, 3.5));
@@ -96,7 +100,30 @@ const FRAG_SRC = `
     vec3 H = normalize(L1 + V);
     float spec = pow(max(dot(N, H), 0.0), 36.0) * 0.26;
 
-    vec3 texRgb = texture2D(uTex, vUv).rgb;
+    vec3 rawTex = texture2D(uTex, vUv).rgb;
+    vec3 texRgb = rawTex;
+    if (uFaceBlur.w > 0.5) {
+      float inY = smoothstep(uFaceBlur.x, uFaceBlur.x + 0.04, vLocalPos.y) *
+                  (1.0 - smoothstep(uFaceBlur.y - 0.04, uFaceBlur.y, vLocalPos.y));
+      float inZ = smoothstep(uFaceBlur.z - 0.03, uFaceBlur.z + 0.02, vLocalPos.z);
+      float mask = inY * inZ;
+      if (mask > 0.01) {
+        vec2 qUv = floor(vUv * 52.0) / 52.0;
+        float r = 0.024;
+        vec3 blurred = (
+          texture2D(uTex, qUv).rgb +
+          texture2D(uTex, qUv + vec2( r,  0.0)).rgb +
+          texture2D(uTex, qUv + vec2(-r,  0.0)).rgb +
+          texture2D(uTex, qUv + vec2( 0.0,  r)).rgb +
+          texture2D(uTex, qUv + vec2( 0.0, -r)).rgb +
+          texture2D(uTex, qUv + vec2( r,  r)).rgb +
+          texture2D(uTex, qUv + vec2(-r,  r)).rgb +
+          texture2D(uTex, qUv + vec2( r, -r)).rgb +
+          texture2D(uTex, qUv + vec2(-r, -r)).rgb
+        ) / 9.0;
+        texRgb = mix(rawTex, blurred, mask);
+      }
+    }
     // Slight vibrance boost for richer anime colors
     float luma = dot(texRgb, vec3(0.299, 0.587, 0.114));
     vec3 vibrantTex = mix(vec3(luma), texRgb, 1.18);
@@ -383,16 +410,10 @@ function buildStageScene(gl: ExpoWebGLRenderingContext, accentHex: string) {
     );
   }
 
-  return { root, body, auraRing, particlesGroup, parts, whiteTex, rimColor: hexToRgbTuple(accentNum) };
+  return { root, body, auraRing, particlesGroup, parts, rimColor: hexToRgbTuple(accentNum) };
 }
 
-function attachPixelSpecsToAnifMesh(
-  positions: Float32Array,
-  body: THREE.Object3D,
-  whiteTex: WebGLTexture,
-  gl: ExpoWebGLRenderingContext,
-  parts: RenderablePart[]
-) {
+function computeAnifFaceBlurBounds(positions: Float32Array): [number, number, number, number] {
   let minY = Infinity;
   let maxY = -Infinity;
   const count = positions.length / 3;
@@ -402,55 +423,19 @@ function attachPixelSpecsToAnifMesh(
     if (y > maxY) maxY = y;
   }
   const height = Math.max(0.5, maxY - minY);
-  const eyeLow = minY + height * 0.84;
-  const eyeHigh = minY + height * 0.93;
-  const eyeY = minY + height * 0.885;
+  const faceMinY = minY + height * 0.81;
+  const faceMaxY = minY + height * 0.96;
 
-  let sumX = 0;
-  let eyeCount = 0;
-  let minX = Infinity;
-  let maxX = -Infinity;
   let maxZ = -Infinity;
   for (let i = 0; i < count; i++) {
-    const x = positions[i * 3];
     const y = positions[i * 3 + 1];
     const z = positions[i * 3 + 2];
-    if (y >= eyeLow && y <= eyeHigh) {
-      sumX += x;
-      eyeCount++;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (z > maxZ) maxZ = z;
+    if (y >= faceMinY && y <= faceMaxY && z > maxZ) {
+      maxZ = z;
     }
   }
-
-  const headCenterX = eyeCount > 0 ? sumX / eyeCount : 0;
-  const headWidth = eyeCount > 0 ? Math.min(0.42, Math.max(0.2, (maxX - minX) * 0.72)) : 0.28;
-  const frontZ = (eyeCount > 0 && Number.isFinite(maxZ) ? maxZ : 0.14) + 0.014;
-
-  const p = headWidth / 14; // 14 pixel units wide
-  const depth = p * 0.9;
-  const specsGroup = new THREE.Object3D();
-  specsGroup.position.set(headCenterX, eyeY, frontZ);
-  body.add(specsGroup);
-
-  const black = 0x0b0b0e;
-  const glint = 0xf4f4f8;
-
-  // Top full brow bar (14p x 1p)
-  addPrimitivePart(specsGroup, new THREE.BoxGeometry(14 * p, 1.1 * p, depth), black, 0.0, whiteTex, gl, parts, [0, 1.4 * p, 0]);
-  // Stepped pixel lenses (left & right)
-  for (const side of [-1, 1]) {
-    addPrimitivePart(specsGroup, new THREE.BoxGeometry(5.2 * p, 1.05 * p, depth), black, 0.0, whiteTex, gl, parts, [side * 4.0 * p, 0.4 * p, 0]);
-    addPrimitivePart(specsGroup, new THREE.BoxGeometry(4.0 * p, 1.05 * p, depth), black, 0.0, whiteTex, gl, parts, [side * 3.8 * p, -0.6 * p, 0]);
-    addPrimitivePart(specsGroup, new THREE.BoxGeometry(2.8 * p, 0.95 * p, depth), black, 0.0, whiteTex, gl, parts, [side * 3.6 * p, -1.55 * p, 0]);
-    // White diagonal pixel glint (matching reference)
-    addPrimitivePart(specsGroup, new THREE.BoxGeometry(0.9 * p, 0.9 * p, depth * 0.4), glint, 0.45, whiteTex, gl, parts, [side * 4.8 * p - 0.8 * p, 0.45 * p, depth * 0.45]);
-    addPrimitivePart(specsGroup, new THREE.BoxGeometry(0.9 * p, 0.9 * p, depth * 0.4), glint, 0.45, whiteTex, gl, parts, [side * 4.0 * p - 0.2 * p, -0.45 * p, depth * 0.45]);
-    addPrimitivePart(specsGroup, new THREE.BoxGeometry(0.9 * p, 0.9 * p, depth * 0.4), glint, 0.45, whiteTex, gl, parts, [side * 3.2 * p + 0.4 * p, -1.3 * p, depth * 0.45]);
-    // Temple arm going back toward ear
-    addPrimitivePart(specsGroup, new THREE.BoxGeometry(0.8 * p, 0.9 * p, 10 * p), black, 0.0, whiteTex, gl, parts, [side * 6.6 * p, 1.3 * p, -5 * p]);
-  }
+  const frontZThreshold = (Number.isFinite(maxZ) ? maxZ : 0.14) - 0.11;
+  return [faceMinY, faceMaxY, frontZThreshold, 1.0];
 }
 
 export type WorkoutMovementType =
@@ -783,11 +768,13 @@ export const Model3DViewer: React.FC<Props> = ({
       const uCameraPos = gl.getUniformLocation(program, 'uCameraPos');
       const uEmissive = gl.getUniformLocation(program, 'uEmissive');
       const uAmbientBoost = gl.getUniformLocation(program, 'uAmbientBoost');
+      const uFaceBlur = gl.getUniformLocation(program, 'uFaceBlur');
 
-      const { root, body, auraRing, particlesGroup, parts, whiteTex, rimColor } = buildStageScene(
+      const { root, body, auraRing, particlesGroup, parts, rimColor } = buildStageScene(
         gl,
         accent
       );
+      let charFaceBlur: [number, number, number, number] = [0, 0, 0, 0];
 
       const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 50);
       camera.position.set(0, 0.12, 4.35);
@@ -879,7 +866,7 @@ export const Model3DViewer: React.FC<Props> = ({
             indexed: true,
           });
 
-          attachPixelSpecsToAnifMesh(unpacked.positions, body, whiteTex, gl, parts);
+          charFaceBlur = computeAnifFaceBlurBounds(unpacked.positions);
 
           setMeshLoaded(true);
         })
@@ -1055,6 +1042,11 @@ export const Model3DViewer: React.FC<Props> = ({
           gl.uniform3f(uColor, activeColor[0], activeColor[1], activeColor[2]);
           gl.uniform1f(uEmissive, p.emissive);
           gl.uniform1f(uAmbientBoost, p.ambientBoost);
+          if (p.indexed && !p.isAuraPart && p.count > 1000) {
+            gl.uniform4f(uFaceBlur, charFaceBlur[0], charFaceBlur[1], charFaceBlur[2], charFaceBlur[3]);
+          } else {
+            gl.uniform4f(uFaceBlur, 0, 0, 0, 0);
+          }
 
           gl.bindBuffer(gl.ARRAY_BUFFER, p.posBuffer);
           gl.enableVertexAttribArray(aPosition);

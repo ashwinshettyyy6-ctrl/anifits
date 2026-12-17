@@ -287,21 +287,8 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
       torso.add(head);
 
       reg(addPart(head, new THREE.SphereGeometry(0.115, 16, 14), bodyColor, [0, 0.11, 0]));
-      // Pixelated "Deal With It" specs facing +Z
-      const sp = 0.014;
-      const specBlack: [number, number, number] = [0.04, 0.04, 0.05];
-      const specGlint: [number, number, number] = [0.96, 0.96, 0.98];
-      const specZ = 0.115;
-      reg(addPart(head, new THREE.BoxGeometry(14 * sp, 1.1 * sp, sp), specBlack, [0, 0.132 + 1.4 * sp, specZ], undefined, 0.0, 0.2));
-      for (const side of [-1, 1]) {
-        reg(addPart(head, new THREE.BoxGeometry(5.2 * sp, 1.05 * sp, sp), specBlack, [side * 4.0 * sp, 0.132 + 0.4 * sp, specZ], undefined, 0.0, 0.2));
-        reg(addPart(head, new THREE.BoxGeometry(4.0 * sp, 1.05 * sp, sp), specBlack, [side * 3.8 * sp, 0.132 - 0.6 * sp, specZ], undefined, 0.0, 0.2));
-        reg(addPart(head, new THREE.BoxGeometry(2.8 * sp, 0.95 * sp, sp), specBlack, [side * 3.6 * sp, 0.132 - 1.55 * sp, specZ], undefined, 0.0, 0.2));
-        reg(addPart(head, new THREE.BoxGeometry(0.9 * sp, 0.9 * sp, sp * 0.4), specGlint, [side * 4.8 * sp - 0.8 * sp, 0.132 + 0.45 * sp, specZ + sp * 0.45], undefined, 0.45, 0.6));
-        reg(addPart(head, new THREE.BoxGeometry(0.9 * sp, 0.9 * sp, sp * 0.4), specGlint, [side * 4.0 * sp - 0.2 * sp, 0.132 - 0.45 * sp, specZ + sp * 0.45], undefined, 0.45, 0.6));
-        reg(addPart(head, new THREE.BoxGeometry(0.9 * sp, 0.9 * sp, sp * 0.4), specGlint, [side * 3.2 * sp + 0.4 * sp, 0.132 - 1.3 * sp, specZ + sp * 0.45], undefined, 0.45, 0.6));
-        reg(addPart(head, new THREE.BoxGeometry(0.8 * sp, 0.9 * sp, 9 * sp), specBlack, [side * 6.6 * sp, 0.132 + 1.3 * sp, specZ - 4.5 * sp], undefined, 0.0, 0.2));
-      }
+      // Visor strip facing +Z so orientation is always unambiguous
+      reg(addPart(head, new THREE.BoxGeometry(0.14, 0.04, 0.05), accent, [0, 0.12, 0.095], undefined, 0.65, 0.5));
 
       // Arms (shoulder pivot at y = +0.38, x = ±0.20)
       const makeArm = (side: 1 | -1) => {
