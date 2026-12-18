@@ -99,18 +99,18 @@ export const mountainClimberClip: ExerciseClip = {
   basePose: MC_BASE,
   jointRangesSummary: 'Plank: Alternating Hip -0.04..-1.12 | Knee 0.08..1.34 rad',
   keyframes: [
-    // Rep 1: Left knee drive
+    // Rep 1: Left knee drive (right foot stays planted on ground)
     { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
-    { t: 0.225, label: 'mid-drive-L', pose: { hipLRotX: -0.6, kneeLRotX: 0.72 }, ease: 'easeOut' },
-    { t: 0.45, label: 'peak-drive-L', pose: { hipLRotX: -1.12, kneeLRotX: 1.34 }, ease: 'easeOut' },
-    { t: 0.55, label: 'hold-L', pose: { hipLRotX: -1.12, kneeLRotX: 1.34 }, ease: 'smoothstep' },
-    { t: 0.75, label: 'return-L', pose: { hipLRotX: -0.45, kneeLRotX: 0.55 }, ease: 'easeInOut' },
+    { t: 0.225, label: 'mid-drive-L', pose: { hipLRotX: -0.78, kneeLRotX: 1.05, ankleLRotX: -0.1 }, ease: 'easeOut' },
+    { t: 0.45, label: 'peak-drive-L', pose: { hipLRotX: -1.42, kneeLRotX: 1.85, ankleLRotX: -0.2 }, ease: 'easeOut' },
+    { t: 0.55, label: 'hold-L', pose: { hipLRotX: -1.42, kneeLRotX: 1.85, ankleLRotX: -0.2 }, ease: 'smoothstep' },
+    { t: 0.75, label: 'return-L', pose: { hipLRotX: -0.65, kneeLRotX: 0.85, ankleLRotX: -0.08 }, ease: 'easeInOut' },
     { t: 0.95, label: 'finish-rep1', pose: {}, ease: 'easeInOut' },
-    // Rep 2: Right knee drive
-    { t: 1.225, label: 'mid-drive-R', pose: { hipRRotX: -0.6, kneeRRotX: 0.72 }, ease: 'easeOut' },
-    { t: 1.45, label: 'peak-drive-R', pose: { hipRRotX: -1.12, kneeRRotX: 1.34 }, ease: 'easeOut' },
-    { t: 1.55, label: 'hold-R', pose: { hipRRotX: -1.12, kneeRRotX: 1.34 }, ease: 'smoothstep' },
-    { t: 1.75, label: 'return-R', pose: { hipRRotX: -0.45, kneeRRotX: 0.55 }, ease: 'easeInOut' },
+    // Rep 2: Right knee drive (left foot stays planted on ground)
+    { t: 1.225, label: 'mid-drive-R', pose: { hipRRotX: -0.78, kneeRRotX: 1.05, ankleRRotX: -0.1 }, ease: 'easeOut' },
+    { t: 1.45, label: 'peak-drive-R', pose: { hipRRotX: -1.42, kneeRRotX: 1.85, ankleRRotX: -0.2 }, ease: 'easeOut' },
+    { t: 1.55, label: 'hold-R', pose: { hipRRotX: -1.42, kneeRRotX: 1.85, ankleRRotX: -0.2 }, ease: 'smoothstep' },
+    { t: 1.75, label: 'return-R', pose: { hipRRotX: -0.65, kneeRRotX: 0.85, ankleRRotX: -0.08 }, ease: 'easeInOut' },
     { t: 2.0, label: 'loop-end', pose: {}, ease: 'easeInOut' },
   ],
 };
@@ -207,9 +207,9 @@ export const plankTapClip: ExerciseClip = {
   jointRangesSummary: 'High Plank: Alternating hand-to-shoulder tap (Elbow -1.85, Shoulder -0.45)',
   keyframes: [
     { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
-    { t: 0.45, label: 'tap-L', pose: { shoulderLRotX: -0.55, shoulderLRotZ: -0.22, elbowLRotX: -1.85, torsoRotY: -0.06 }, ease: 'easeInOut' },
+    { t: 0.45, label: 'tap-L', pose: { shoulderLRotX: -0.75, shoulderLRotZ: -0.78, elbowLRotX: -2.15, torsoRotY: -0.1 }, ease: 'easeInOut' },
     { t: 0.95, label: 'return-L', pose: {}, ease: 'easeInOut' },
-    { t: 1.45, label: 'tap-R', pose: { shoulderRRotX: -0.55, shoulderRRotZ: 0.22, elbowRRotX: -1.85, torsoRotY: 0.06 }, ease: 'easeInOut' },
+    { t: 1.45, label: 'tap-R', pose: { shoulderRRotX: -0.75, shoulderRRotZ: 0.78, elbowRRotX: -2.15, torsoRotY: 0.1 }, ease: 'easeInOut' },
     { t: 2.0, label: 'loop-end', pose: {}, ease: 'easeInOut' },
   ],
 };

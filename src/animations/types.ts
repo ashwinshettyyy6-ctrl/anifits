@@ -14,12 +14,15 @@ export type CanonicalClipId =
   | 'squat'
   | 'split-squat'
   | 'lunge'
+  | 'side-lunge'
   | 'hip-hinge'
+  | 'swing'
   | 'glute-bridge'
   | 'calf-raise'
   | 'leg-extension'
   | 'leg-curl'
   | 'push-up'
+  | 'incline-push-up'
   | 'bench-press'
   | 'chest-fly'
   | 'dip'
@@ -46,10 +49,12 @@ export type CanonicalClipId =
   | 'rowing-erg'
   | 'sled-push'
   | 'plank-hold'
+  | 'hollow-hold'
   | 'wall-sit-hold'
   | 'carry-gait'
   | 'walk-gait'
-  | 'stretch-hold';
+  | 'stretch-hold'
+  | 'shadowboxing';
 
 export interface Vec3Pose {
   x: number;

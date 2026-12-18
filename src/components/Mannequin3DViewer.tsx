@@ -421,10 +421,24 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
       const medBallNode = regProp('medicine_ball', sceneRoot);
       reg(addPart(medBallNode, new THREE.SphereGeometry(0.13, 14, 12), accent, [0, 0, 0], undefined, 0.15, 0.4));
 
-      // Backpack (on back OR held)
+      // Backpack (on back OR held in hands)
       const backpackBackNode = regProp('backpack', upperBackAttach);
       reg(addPart(backpackBackNode, new THREE.BoxGeometry(0.26, 0.34, 0.14), padColor, [0, 0, -0.06]));
       reg(addPart(backpackBackNode, new THREE.BoxGeometry(0.22, 0.16, 0.04), accent, [0, -0.04, -0.14], undefined, 0.15, 0.4));
+
+      const backpackHandNode = regProp('backpack', sceneRoot);
+      reg(addPart(backpackHandNode, new THREE.BoxGeometry(0.26, 0.3, 0.14), padColor, [0, -0.14, 0]));
+      reg(addPart(backpackHandNode, new THREE.BoxGeometry(0.22, 0.14, 0.04), accent, [0, -0.18, 0.08], undefined, 0.15, 0.4));
+      reg(addPart(backpackHandNode, new THREE.BoxGeometry(0.14, 0.03, 0.04), steelColor, [0, 0.01, 0]));
+
+      // Elevated table for Incline Push-ups
+      const tableNode = regProp('table', sceneRoot);
+      reg(addPart(tableNode, new THREE.BoxGeometry(0.76, 0.05, 0.46), padColor, [0, 0.56, 0.56]));
+      reg(addPart(tableNode, new THREE.BoxGeometry(0.78, 0.018, 0.48), accent, [0, 0.59, 0.56], undefined, 0.18, 0.4));
+      reg(addPart(tableNode, new THREE.BoxGeometry(0.05, 0.55, 0.05), steelColor, [-0.33, 0.275, 0.37]));
+      reg(addPart(tableNode, new THREE.BoxGeometry(0.05, 0.55, 0.05), steelColor, [0.33, 0.275, 0.37]));
+      reg(addPart(tableNode, new THREE.BoxGeometry(0.05, 0.55, 0.05), steelColor, [-0.33, 0.275, 0.75]));
+      reg(addPart(tableNode, new THREE.BoxGeometry(0.05, 0.55, 0.05), steelColor, [0.33, 0.275, 0.75]));
 
       // Flat bench
       const benchFlatNode = regProp('bench_flat', sceneRoot);
@@ -618,18 +632,27 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
 
         sceneRoot.updateMatrixWorld(true);
 
-        // Ground-contact solver: pin lowest foot contact point to floor y = 0 when standing
+        // Ground-contact solver: pin lowest foot (and hands when prone/plank/push-up) to floor/mat
         if (cfg.lockFootToFloor && cfg.worldAnchor === 'floorFeet') {
           let minY = Infinity;
           const contacts = [
-            { ankle: legL.ankle, v: legL.heelLocal },
-            { ankle: legL.ankle, v: legL.toeLocal },
-            { ankle: legR.ankle, v: legR.heelLocal },
-            { ankle: legR.ankle, v: legR.toeLocal },
+            { node: legL.ankle, v: legL.heelLocal, pad: 0 },
+            { node: legL.ankle, v: legL.toeLocal, pad: 0 },
+            { node: legR.ankle, v: legR.heelLocal, pad: 0 },
+            { node: legR.ankle, v: legR.toeLocal, pad: 0 },
           ];
           for (let i = 0; i < contacts.length; i++) {
-            tmpVec.copy(contacts[i].v).applyMatrix4(contacts[i].ankle.matrixWorld);
+            tmpVec.copy(contacts[i].v).applyMatrix4(contacts[i].node.matrixWorld);
             if (tmpVec.y < minY) minY = tmpVec.y;
+          }
+          // For prone/plank/push-up/quadruped postures, keep hands above mat/floor (y >= 0.045)
+          if (pelvis.rotation.x > 0.85) {
+            const hasMat = activeProps.some((ap) => ap.type === 'mat');
+            const handFloor = hasMat ? 0.06 : 0.042;
+            tmpVecL.set(0, 0, 0).applyMatrix4(handLAttach.matrixWorld);
+            tmpVecR.set(0, 0, 0).applyMatrix4(handRAttach.matrixWorld);
+            const lowestHand = Math.min(tmpVecL.y, tmpVecR.y) - handFloor;
+            if (lowestHand < minY) minY = lowestHand;
           }
           if (Number.isFinite(minY)) {
             pelvis.position.y -= minY;
@@ -667,6 +690,16 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
         }
         if (plateNode.visible) plateNode.position.copy(tmpMid);
         if (medBallNode.visible) medBallNode.position.copy(tmpMid);
+
+        const bpSpec = activeProps.find((ap) => ap.type === 'backpack');
+        if (bpSpec) {
+          const wearOnBack = bpSpec.attachTo === 'upperBack';
+          backpackBackNode.visible = wearOnBack;
+          backpackHandNode.visible = !wearOnBack;
+          if (!wearOnBack) {
+            backpackHandNode.position.copy(bpSpec.attachTo === 'rightHand' ? tmpVecR : tmpMid);
+          }
+        }
 
         if (bandNode.visible) {
           // Stretch band between floor midfoot (0, 0.02, 0.04) and hand midpoint

@@ -1,11 +1,12 @@
 import { CanonicalClipId, ExerciseClip, MotionType } from './types';
 import { ExerciseEquipmentPlan, inferExerciseEquipment } from './equipment';
 import { squatClip } from './clips/squat';
-import { pushUpClip } from './clips/pushUp';
-import { hipHingeClip, singleLegRdlClip } from './clips/hipHinge';
+import { pushUpClip, inclinePushUpClip } from './clips/pushUp';
+import { hipHingeClip, singleLegRdlClip, swingClip } from './clips/hipHinge';
 import {
   splitSquatClip,
   lungeClip,
+  sideLungeClip,
   gluteBridgeClip,
   calfRaiseClip,
   legExtensionClip,
@@ -44,10 +45,12 @@ import {
   rowingErgClip,
   sledPushClip,
   plankHoldClip,
+  hollowHoldClip,
   wallSitHoldClip,
   stretchHoldClip,
   walkGaitClip,
   carryGaitClip,
+  shadowboxingClip,
 } from './clips/cardioAndHolds';
 
 export interface ResolvedExerciseMotion {
@@ -63,12 +66,15 @@ const CLIP_LIBRARY: Partial<Record<CanonicalClipId, ExerciseClip>> = {
   squat: squatClip,
   'split-squat': splitSquatClip,
   lunge: lungeClip,
+  'side-lunge': sideLungeClip,
   'hip-hinge': hipHingeClip,
+  swing: swingClip,
   'glute-bridge': gluteBridgeClip,
   'calf-raise': calfRaiseClip,
   'leg-extension': legExtensionClip,
   'leg-curl': legCurlClip,
   'push-up': pushUpClip,
+  'incline-push-up': inclinePushUpClip,
   'bench-press': benchPressClip,
   'chest-fly': chestFlyClip,
   dip: dipClip,
@@ -95,10 +101,12 @@ const CLIP_LIBRARY: Partial<Record<CanonicalClipId, ExerciseClip>> = {
   'rowing-erg': rowingErgClip,
   'sled-push': sledPushClip,
   'plank-hold': plankHoldClip,
+  'hollow-hold': hollowHoldClip,
   'wall-sit-hold': wallSitHoldClip,
   'stretch-hold': stretchHoldClip,
   'walk-gait': walkGaitClip,
   'carry-gait': carryGaitClip,
+  shadowboxing: shadowboxingClip,
 };
 
 const KEYWORD_RULES: Array<{
@@ -141,6 +149,32 @@ const KEYWORD_RULES: Array<{
     canonicalId: 'sled-push',
     motionType: 'gait',
     keywords: ['sled push', 'prowler push'],
+  },
+  {
+    canonicalId: 'hollow-hold',
+    motionType: 'hold',
+    keywords: ['hollow body'],
+  },
+  {
+    canonicalId: 'shadowboxing',
+    motionType: 'reps',
+    keywords: ['shadowbox'],
+  },
+  {
+    canonicalId: 'incline-push-up',
+    motionType: 'reps',
+    keywords: ['incline push-up', 'incline pushup'],
+  },
+  {
+    canonicalId: 'swing',
+    motionType: 'reps',
+    keywords: ['swing'],
+  },
+  {
+    canonicalId: 'side-lunge',
+    motionType: 'unilateral',
+    unilateral: true,
+    keywords: ['side lunge'],
   },
   // Holds & Stretches (static pose + subtle breathing)
   {

@@ -13,6 +13,7 @@ export type EquipmentType =
   | 'backpack'
   | 'bench_flat'
   | 'bench_incline'
+  | 'table'
   | 'box'
   | 'pullup_bar'
   | 'dip_bars'
@@ -56,7 +57,9 @@ export function inferExerciseEquipment(
   const isIncline = n.includes('incline') && !n.includes('incline push');
 
   // 1. Static / World Props first
-  if (n.includes('pull-up') || n.includes('pullup') || n.includes('chin-up') || n.includes('chinup') || n.includes('toes-to-bar') || n.includes('hanging') || n.includes('dead hang') || n.includes('doorframe')) {
+  if (n.includes('incline push')) {
+    props.push({ type: 'table', attachTo: 'worldFloor' });
+  } else if (n.includes('pull-up') || n.includes('pullup') || n.includes('chin-up') || n.includes('chinup') || n.includes('toes-to-bar') || n.includes('hanging') || n.includes('dead hang') || n.includes('doorframe')) {
     props.push({ type: 'pullup_bar', attachTo: 'worldFloor' });
   } else if (n.includes('dip') || n.includes('parallel bar')) {
     props.push({ type: 'dip_bars', attachTo: 'worldFloor' });
@@ -83,6 +86,7 @@ export function inferExerciseEquipment(
     n.includes('floor') ||
     n.includes('mat') ||
     canonicalId === 'plank-hold' ||
+    canonicalId === 'hollow-hold' ||
     canonicalId === 'plank-tap' ||
     canonicalId === 'bird-dog' ||
     canonicalId === 'dead-bug' ||

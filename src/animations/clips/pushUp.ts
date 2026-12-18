@@ -33,14 +33,14 @@ const MID_ECCENTRIC: Partial<MannequinPose> = {
 };
 
 const BOTTOM_POSE: Partial<MannequinPose> = {
-  pelvisRotX: 1.48,
-  headRotX: -1.02,
-  shoulderLRotX: -0.58,
-  shoulderLRotZ: 0.38,
-  elbowLRotX: -1.72,
-  shoulderRRotX: -0.58,
-  shoulderRRotZ: -0.38,
-  elbowRRotX: -1.72,
+  pelvisRotX: 1.4,
+  headRotX: -0.96,
+  shoulderLRotX: -0.78,
+  shoulderLRotZ: 0.36,
+  elbowLRotX: -1.45,
+  shoulderRRotX: -0.78,
+  shoulderRRotZ: -0.36,
+  elbowRRotX: -1.45,
 };
 
 const MID_CONCENTRIC: Partial<MannequinPose> = {
@@ -75,6 +75,71 @@ export const pushUpClip: ExerciseClip = {
     { t: 1.45, label: 'bottom-2', pose: BOTTOM_POSE, ease: 'easeInOut' },
     { t: 1.55, label: 'bottom-pause-2', pose: BOTTOM_POSE, ease: 'smoothstep' },
     { t: 1.725, label: 'mid-concentric-2', pose: MID_CONCENTRIC, ease: 'easeOut' },
+    { t: 1.9, label: 'finish-rep2', pose: {}, ease: 'easeOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
+  ],
+};
+
+const INCLINE_PUSHUP_BASE: MannequinPose = {
+  ...NEUTRAL_POSE,
+  pelvisRotX: 0.72,
+  torsoRotX: 0.04,
+  headRotX: -0.45,
+  shoulderLRotX: -1.08,
+  shoulderLRotZ: 0.16,
+  elbowLRotX: -0.1,
+  shoulderRRotX: -1.08,
+  shoulderRRotZ: -0.16,
+  elbowRRotX: -0.1,
+  hipLRotX: 0.02,
+  kneeLRotX: 0.04,
+  ankleLRotX: 0.16,
+  hipRRotX: 0.02,
+  kneeRRotX: 0.04,
+  ankleRRotX: 0.16,
+};
+
+const INCLINE_MID: Partial<MannequinPose> = {
+  pelvisRotX: 0.84,
+  headRotX: -0.54,
+  shoulderLRotX: -0.82,
+  shoulderLRotZ: 0.28,
+  elbowLRotX: -0.88,
+  shoulderRRotX: -0.82,
+  shoulderRRotZ: -0.28,
+  elbowRRotX: -0.88,
+};
+
+const INCLINE_BOTTOM: Partial<MannequinPose> = {
+  pelvisRotX: 0.94,
+  headRotX: -0.62,
+  shoulderLRotX: -0.56,
+  shoulderLRotZ: 0.36,
+  elbowLRotX: -1.52,
+  shoulderRRotX: -0.56,
+  shoulderRRotZ: -0.36,
+  elbowRRotX: -1.52,
+};
+
+export const inclinePushUpClip: ExerciseClip = {
+  id: 'incline-push-up',
+  name: 'Incline Push-up',
+  motionType: 'reps',
+  lockFootToFloor: true,
+  basePose: INCLINE_PUSHUP_BASE,
+  jointRangesSummary: 'Incline Table Push-up: Pelvis pitch 0.72..0.94 | Elbow -0.10..-1.52 rad',
+  keyframes: [
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.225, label: 'mid-eccentric', pose: INCLINE_MID, ease: 'easeInOut' },
+    { t: 0.45, label: 'bottom', pose: INCLINE_BOTTOM, ease: 'easeInOut' },
+    { t: 0.55, label: 'bottom-pause', pose: INCLINE_BOTTOM, ease: 'smoothstep' },
+    { t: 0.725, label: 'mid-concentric', pose: INCLINE_MID, ease: 'easeOut' },
+    { t: 0.9, label: 'finish-rep1', pose: {}, ease: 'easeOut' },
+    { t: 1.0, label: 'top-pause-rep1', pose: {}, ease: 'smoothstep' },
+    { t: 1.225, label: 'mid-eccentric-2', pose: INCLINE_MID, ease: 'easeInOut' },
+    { t: 1.45, label: 'bottom-2', pose: INCLINE_BOTTOM, ease: 'easeInOut' },
+    { t: 1.55, label: 'bottom-pause-2', pose: INCLINE_BOTTOM, ease: 'smoothstep' },
+    { t: 1.725, label: 'mid-concentric-2', pose: INCLINE_MID, ease: 'easeOut' },
     { t: 1.9, label: 'finish-rep2', pose: {}, ease: 'easeOut' },
     { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
   ],

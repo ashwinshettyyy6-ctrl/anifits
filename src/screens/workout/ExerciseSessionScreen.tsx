@@ -57,13 +57,18 @@ function isHoldExercise(ex?: PlanExercise): boolean {
   const n = ex.name.toLowerCase();
   const p = (ex.prescription || '').toLowerCase();
   if (/\d+\s*s\b/.test(p)) return true;
+  if (n.includes('shoulder tap')) return false;
   return (
     n.includes('plank') ||
     n.includes('wall sit') ||
     n.includes('hollow') ||
     n.includes('dead hang') ||
     n.includes('hold') ||
-    n.includes('carry')
+    n.includes('carry') ||
+    n.includes('farmer walk') ||
+    n.includes('rowing interval') ||
+    n.includes('rowing round') ||
+    n.includes('mobility')
   );
 }
 
@@ -172,6 +177,7 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
     tempo,
     isPlaying: safeQueue.length > 0 && status === 'exercising',
     isPaused,
+    isTimed: isHold,
     onRepIncrement: (repsDone) => {
       totalRepsRef.current += 1;
       setCurrentReps(repsDone);

@@ -11,6 +11,7 @@ export interface UseExerciseAnimationParams {
   tempo: TempoOption;
   isPlaying: boolean;
   isPaused: boolean;
+  isTimed?: boolean;
   onRepIncrement?: (repsCompleted: number, side: 'left' | 'right' | null) => void;
   onHoldTick?: (secondsElapsed: number) => void;
   onComplete?: () => void;
@@ -34,6 +35,7 @@ export function useExerciseAnimation({
   tempo,
   isPlaying,
   isPaused,
+  isTimed = false,
   onRepIncrement,
   onHoldTick,
   onComplete,
@@ -77,6 +79,8 @@ export function useExerciseAnimation({
   tempoRef.current = tempo;
   const totalRepsRef = useRef(Math.max(1, totalReps));
   totalRepsRef.current = Math.max(1, totalReps);
+  const isTimedRef = useRef(isTimed);
+  isTimedRef.current = isTimed;
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -98,9 +102,18 @@ export function useExerciseAnimation({
       if (!isPaused && !finished) {
         activeElapsedSec += dt;
 
-        if (resolved.motionType === 'hold' || resolved.motionType === 'gait') {
+        const treatAsTimed =
+          isTimedRef.current || resolved.motionType === 'hold' || resolved.motionType === 'gait';
+
+        if (treatAsTimed) {
           if (resolved.clip) {
-            const loopT = resolved.motionType === 'gait' ? (activeElapsedSec * 1.4) % 2 : 0;
+            let loopT = 0;
+            if (resolved.motionType === 'gait') {
+              loopT = (activeElapsedSec * 1.4) % 2;
+            } else if (resolved.motionType === 'reps') {
+              const repDur = getTempoRepSeconds(tempoRef.current);
+              loopT = ((activeElapsedSec / repDur) % 2);
+            }
             evaluateClipInto(resolved.clip, loopT, poseRef.current, false, activeElapsedSec);
           } else {
             // Subtle breathing on static fallback pose

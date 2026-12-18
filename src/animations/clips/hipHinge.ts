@@ -154,3 +154,81 @@ export const singleLegRdlClip: ExerciseClip = {
     { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
   ],
 };
+
+// Backpack / Kettlebell Swing: arms hike back between legs, then snap forward to chest height
+const SWING_BASE: MannequinPose = {
+  ...NEUTRAL_POSE,
+  pelvisPosZ: -0.06,
+  torsoRotX: 0.85,
+  headRotX: -0.58,
+  shoulderLRotX: 0.38,
+  shoulderLRotZ: -0.06,
+  elbowLRotX: -0.1,
+  shoulderRRotX: 0.38,
+  shoulderRRotZ: 0.06,
+  elbowRRotX: -0.1,
+  hipLRotX: -1.04,
+  hipLRotZ: 0.1,
+  kneeLRotX: 0.48,
+  ankleLRotX: -0.14,
+  hipRRotX: -1.04,
+  hipRRotZ: -0.1,
+  kneeRRotX: 0.48,
+  ankleRRotX: -0.14,
+};
+
+const SWING_MID: Partial<MannequinPose> = {
+  pelvisPosZ: -0.02,
+  torsoRotX: 0.35,
+  headRotX: -0.25,
+  shoulderLRotX: -0.65,
+  shoulderLRotZ: 0.02,
+  shoulderRRotX: -0.65,
+  shoulderRRotZ: -0.02,
+  hipLRotX: -0.45,
+  kneeLRotX: 0.22,
+  ankleLRotX: -0.06,
+  hipRRotX: -0.45,
+  kneeRRotX: 0.22,
+  ankleRRotX: -0.06,
+};
+
+const SWING_PEAK: Partial<MannequinPose> = {
+  pelvisPosZ: 0.0,
+  torsoRotX: 0.02,
+  headRotX: -0.02,
+  shoulderLRotX: -1.45,
+  shoulderLRotZ: 0.04,
+  elbowLRotX: -0.12,
+  shoulderRRotX: -1.45,
+  shoulderRRotZ: -0.04,
+  elbowRRotX: -0.12,
+  hipLRotX: -0.06,
+  kneeLRotX: 0.08,
+  ankleLRotX: -0.02,
+  hipRRotX: -0.06,
+  kneeRRotX: 0.08,
+  ankleRRotX: -0.02,
+};
+
+export const swingClip: ExerciseClip = {
+  id: 'swing',
+  name: 'Backpack / KB Swings',
+  motionType: 'reps',
+  lockFootToFloor: true,
+  basePose: SWING_BASE,
+  jointRangesSummary: 'Hike between legs (Shoulder +0.38, Hip -1.04) -> Snap to chest (Shoulder -1.45)',
+  keyframes: [
+    { t: 0.0, label: 'hike-back', pose: {}, ease: 'easeInOut' },
+    { t: 0.225, label: 'drive-up', pose: SWING_MID, ease: 'easeOut' },
+    { t: 0.45, label: 'peak-swing', pose: SWING_PEAK, ease: 'easeOut' },
+    { t: 0.55, label: 'float', pose: SWING_PEAK, ease: 'smoothstep' },
+    { t: 0.75, label: 'drop-back', pose: SWING_MID, ease: 'easeIn' },
+    { t: 1.0, label: 'hike-back-2', pose: {}, ease: 'easeInOut' },
+    { t: 1.225, label: 'drive-up-2', pose: SWING_MID, ease: 'easeOut' },
+    { t: 1.45, label: 'peak-swing-2', pose: SWING_PEAK, ease: 'easeOut' },
+    { t: 1.55, label: 'float-2', pose: SWING_PEAK, ease: 'smoothstep' },
+    { t: 1.75, label: 'drop-back-2', pose: SWING_MID, ease: 'easeIn' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'easeInOut' },
+  ],
+};
