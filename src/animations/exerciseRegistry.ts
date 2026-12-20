@@ -1,10 +1,12 @@
 import { CanonicalClipId, ExerciseClip, MotionType } from './types';
 import { ExerciseEquipmentPlan, inferExerciseEquipment } from './equipment';
-import { squatClip } from './clips/squat';
-import { pushUpClip, inclinePushUpClip } from './clips/pushUp';
+import { squatClip, gobletSquatClip, backSquatClip } from './clips/squat';
+import { pushUpClip, inclinePushUpClip, ringPushUpClip } from './clips/pushUp';
 import { hipHingeClip, singleLegRdlClip, swingClip } from './clips/hipHinge';
 import {
   splitSquatClip,
+  stepUpClip,
+  cossackSquatClip,
   lungeClip,
   sideLungeClip,
   gluteBridgeClip,
@@ -17,10 +19,12 @@ import {
   chestFlyClip,
   dipClip,
   overheadPressClip,
+  arnoldPressClip,
   lateralRaiseClip,
 } from './clips/upperPush';
 import {
   rowClip,
+  singleArmCableRowClip,
   pulldownClip,
   pullUpClip,
   bicepCurlClip,
@@ -28,7 +32,9 @@ import {
 } from './clips/upperPull';
 import {
   sitUpClip,
+  cableCrunchClip,
   legRaiseClip,
+  hangingKneeRaiseClip,
   mountainClimberClip,
   plankTapClip,
   birdDogClip,
@@ -37,6 +43,7 @@ import {
   proneBackExtClip,
   abRolloutClip,
   rotationChopClip,
+  pallofPressClip,
 } from './clips/core';
 import {
   jumpingJackClip,
@@ -64,7 +71,11 @@ export interface ResolvedExerciseMotion {
 
 const CLIP_LIBRARY: Partial<Record<CanonicalClipId, ExerciseClip>> = {
   squat: squatClip,
+  'goblet-squat': gobletSquatClip,
+  'back-squat': backSquatClip,
   'split-squat': splitSquatClip,
+  'step-up': stepUpClip,
+  'cossack-squat': cossackSquatClip,
   lunge: lungeClip,
   'side-lunge': sideLungeClip,
   'hip-hinge': hipHingeClip,
@@ -75,18 +86,23 @@ const CLIP_LIBRARY: Partial<Record<CanonicalClipId, ExerciseClip>> = {
   'leg-curl': legCurlClip,
   'push-up': pushUpClip,
   'incline-push-up': inclinePushUpClip,
+  'ring-push-up': ringPushUpClip,
   'bench-press': benchPressClip,
   'chest-fly': chestFlyClip,
   dip: dipClip,
   'overhead-press': overheadPressClip,
+  'arnold-press': arnoldPressClip,
   'lateral-raise': lateralRaiseClip,
   row: rowClip,
+  'single-arm-cable-row': singleArmCableRowClip,
   pulldown: pulldownClip,
   'pull-up': pullUpClip,
   'bicep-curl': bicepCurlClip,
   'tricep-extension': tricepExtensionClip,
   'sit-up': sitUpClip,
+  'cable-crunch': cableCrunchClip,
   'leg-raise': legRaiseClip,
+  'hanging-knee-raise': hangingKneeRaiseClip,
   'mountain-climber': mountainClimberClip,
   'plank-tap': plankTapClip,
   'bird-dog': birdDogClip,
@@ -95,6 +111,7 @@ const CLIP_LIBRARY: Partial<Record<CanonicalClipId, ExerciseClip>> = {
   'prone-back-ext': proneBackExtClip,
   'ab-rollout': abRolloutClip,
   'rotation-chop': rotationChopClip,
+  'pallof-press': pallofPressClip,
   'jumping-jack': jumpingJackClip,
   'broad-jump': broadJumpClip,
   burpee: burpeeClip,
@@ -166,6 +183,11 @@ const KEYWORD_RULES: Array<{
     keywords: ['incline push-up', 'incline pushup'],
   },
   {
+    canonicalId: 'ring-push-up',
+    motionType: 'reps',
+    keywords: ['ring push-up', 'ring pushup', 'ring push-ups', 'ring pushups'],
+  },
+  {
     canonicalId: 'swing',
     motionType: 'reps',
     keywords: ['swing'],
@@ -224,10 +246,22 @@ const KEYWORD_RULES: Array<{
 
   // Lower body
   {
+    canonicalId: 'step-up',
+    motionType: 'unilateral',
+    unilateral: true,
+    keywords: ['step-up', 'step up'],
+  },
+  {
+    canonicalId: 'cossack-squat',
+    motionType: 'unilateral',
+    unilateral: true,
+    keywords: ['cossack'],
+  },
+  {
     canonicalId: 'split-squat',
     motionType: 'unilateral',
     unilateral: true,
-    keywords: ['bulgarian', 'split squat', 'pistol squat', 'shrimp squat', 'skater squat', 'step-up', 'cossack'],
+    keywords: ['bulgarian', 'split squat', 'pistol squat', 'shrimp squat', 'skater squat'],
   },
   {
     canonicalId: 'lunge',
@@ -259,6 +293,16 @@ const KEYWORD_RULES: Array<{
     canonicalId: 'calf-raise',
     motionType: 'reps',
     keywords: ['calf raise', 'calf hop'],
+  },
+  {
+    canonicalId: 'goblet-squat',
+    motionType: 'reps',
+    keywords: ['goblet'],
+  },
+  {
+    canonicalId: 'back-squat',
+    motionType: 'reps',
+    keywords: ['back squat'],
   },
   {
     canonicalId: 'squat',
@@ -298,9 +342,14 @@ const KEYWORD_RULES: Array<{
     keywords: ['lateral raise', 'lateral shoulder raise', 'front raise', 'rear-delt', 'pull-apart', 'lateral delt'],
   },
   {
+    canonicalId: 'arnold-press',
+    motionType: 'reps',
+    keywords: ['arnold'],
+  },
+  {
     canonicalId: 'overhead-press',
     motionType: 'reps',
-    keywords: ['overhead press', 'shoulder press', 'military press', 'arnold', 'landmine press', 'pike press', 'pike deltoid', 'barbell press', 'db press'],
+    keywords: ['overhead press', 'shoulder press', 'military press', 'landmine press', 'pike press', 'pike deltoid', 'barbell press', 'db press'],
   },
 
   // Upper pull & arms
@@ -313,6 +362,12 @@ const KEYWORD_RULES: Array<{
     canonicalId: 'pulldown',
     motionType: 'reps',
     keywords: ['pulldown', 'pull-down', 'pullover', 'straight-arm pull'],
+  },
+  {
+    canonicalId: 'single-arm-cable-row',
+    motionType: 'unilateral',
+    unilateral: true,
+    keywords: ['single-arm cable row', 'one-arm cable row', 'single arm cable row'],
   },
   {
     canonicalId: 'row',
@@ -337,14 +392,31 @@ const KEYWORD_RULES: Array<{
     keywords: ['rollout', 'ab-roller', 'ab-wheel'],
   },
   {
+    canonicalId: 'hanging-knee-raise',
+    motionType: 'reps',
+    keywords: ['hanging knee', 'hanging leg', 'toes-to-bar', 'hanging wiper'],
+  },
+  {
     canonicalId: 'leg-raise',
     motionType: 'reps',
-    keywords: ['leg raise', 'leg lift', 'knee raise', 'knee tuck', 'knee wiper', 'leg wiper', 'hanging wiper', 'oblique raise', 'toes-to-bar', 'flutter'],
+    keywords: ['leg raise', 'leg lift', 'knee raise', 'knee tuck', 'knee wiper', 'leg wiper', 'oblique raise', 'flutter'],
+  },
+  {
+    canonicalId: 'pallof-press',
+    motionType: 'unilateral',
+    unilateral: true,
+    keywords: ['pallof press', 'pallof'],
   },
   {
     canonicalId: 'rotation-chop',
+    motionType: 'unilateral',
+    unilateral: true,
+    keywords: ['woodchopper', 'cable rotation'],
+  },
+  {
+    canonicalId: 'cable-crunch',
     motionType: 'reps',
-    keywords: ['woodchopper', 'cable rotation', 'pallof press', 'med-ball', 'shadowbox', 'heavy bag conditioning'],
+    keywords: ['cable crunch'],
   },
   {
     canonicalId: 'sit-up',

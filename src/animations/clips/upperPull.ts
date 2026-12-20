@@ -191,3 +191,43 @@ export const tricepExtensionClip = buildTwoRepClip({
   },
   jointRangesSummary: 'Shoulder locked +0.18 rad | Elbow extension -1.72..-0.08 rad',
 });
+
+export const singleArmCableRowClip = buildTwoRepClip({
+  id: 'single-arm-cable-row',
+  name: 'Single-Arm Cable Row',
+  motionType: 'unilateral',
+  unilateral: true,
+  lockFootToFloor: true,
+  basePose: {
+    ...NEUTRAL_POSE,
+    pelvisRotY: Math.PI,
+    torsoRotX: 0.12,
+    headRotX: -0.1,
+    shoulderLRotX: -1.42,
+    shoulderLRotZ: 0.08,
+    elbowLRotX: -0.1,
+    shoulderRRotX: 0.1,
+    shoulderRRotZ: -0.16,
+    elbowRRotX: -0.65,
+    hipLRotX: -0.24,
+    kneeLRotX: 0.34,
+    ankleLRotX: -0.1,
+    hipRRotX: -0.24,
+    kneeRRotX: 0.34,
+    ankleRRotX: -0.1,
+  },
+  midEccentric: {
+    torsoRotX: 0.08,
+    torsoRotY: 0.09,
+    shoulderLRotX: -0.58,
+    elbowLRotX: -0.92,
+  },
+  bottom: {
+    torsoRotX: 0.04,
+    torsoRotY: 0.18,
+    headRotX: -0.04,
+    shoulderLRotX: 0.28,
+    elbowLRotX: -1.68,
+  },
+  jointRangesSummary: 'Standing Facing Cable | Single-Arm Row -1.42..+0.28 | Elbow -0.10..-1.68 rad',
+});

@@ -80,6 +80,73 @@ export const pushUpClip: ExerciseClip = {
   ],
 };
 
+const RING_PUSHUP_BASE: MannequinPose = {
+  ...NEUTRAL_POSE,
+  pelvisRotX: 0.94,
+  torsoRotX: 0.04,
+  headRotX: -0.64,
+  shoulderLRotX: -1.16,
+  shoulderLRotZ: 0.18,
+  elbowLRotX: -0.08,
+  shoulderRRotX: -1.16,
+  shoulderRRotZ: -0.18,
+  elbowRRotX: -0.08,
+  hipLRotX: 0.02,
+  hipLRotZ: 0.05,
+  kneeLRotX: 0.04,
+  ankleLRotX: 0.18,
+  hipRRotX: 0.02,
+  hipRRotZ: -0.05,
+  kneeRRotX: 0.04,
+  ankleRRotX: 0.18,
+};
+
+const RING_MID: Partial<MannequinPose> = {
+  pelvisRotX: 1.06,
+  headRotX: -0.72,
+  shoulderLRotX: -0.88,
+  shoulderLRotZ: 0.32,
+  elbowLRotX: -0.88,
+  shoulderRRotX: -0.88,
+  shoulderRRotZ: -0.32,
+  elbowRRotX: -0.88,
+};
+
+const RING_BOTTOM: Partial<MannequinPose> = {
+  pelvisRotX: 1.16,
+  headRotX: -0.8,
+  shoulderLRotX: -0.6,
+  shoulderLRotZ: 0.42,
+  elbowLRotX: -1.52,
+  shoulderRRotX: -0.6,
+  shoulderRRotZ: -0.42,
+  elbowRRotX: -1.52,
+};
+
+export const ringPushUpClip: ExerciseClip = {
+  id: 'ring-push-up',
+  name: 'Ring Push-up',
+  motionType: 'reps',
+  lockFootToFloor: true,
+  basePose: RING_PUSHUP_BASE,
+  jointRangesSummary: 'Suspended Rings Push-up: Pelvis pitch 0.94..1.16 | Elbow -0.08..-1.52 rad',
+  keyframes: [
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.225, label: 'mid-eccentric', pose: RING_MID, ease: 'easeInOut' },
+    { t: 0.45, label: 'bottom', pose: RING_BOTTOM, ease: 'easeInOut' },
+    { t: 0.55, label: 'bottom-pause', pose: RING_BOTTOM, ease: 'smoothstep' },
+    { t: 0.725, label: 'mid-concentric', pose: RING_MID, ease: 'easeOut' },
+    { t: 0.9, label: 'finish-rep1', pose: {}, ease: 'easeOut' },
+    { t: 1.0, label: 'top-pause-rep1', pose: {}, ease: 'smoothstep' },
+    { t: 1.225, label: 'mid-eccentric-2', pose: RING_MID, ease: 'easeInOut' },
+    { t: 1.45, label: 'bottom-2', pose: RING_BOTTOM, ease: 'easeInOut' },
+    { t: 1.55, label: 'bottom-pause-2', pose: RING_BOTTOM, ease: 'smoothstep' },
+    { t: 1.725, label: 'mid-concentric-2', pose: RING_MID, ease: 'easeOut' },
+    { t: 1.9, label: 'finish-rep2', pose: {}, ease: 'easeOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
+  ],
+};
+
 const INCLINE_PUSHUP_BASE: MannequinPose = {
   ...NEUTRAL_POSE,
   pelvisRotX: 0.72,

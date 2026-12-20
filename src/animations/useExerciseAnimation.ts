@@ -81,6 +81,8 @@ export function useExerciseAnimation({
   totalRepsRef.current = Math.max(1, totalReps);
   const isTimedRef = useRef(isTimed);
   isTimedRef.current = isTimed;
+  const isPausedRef = useRef(isPaused);
+  isPausedRef.current = isPaused;
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -99,7 +101,7 @@ export function useExerciseAnimation({
       const dt = Math.min(0.1, Math.max(0, (now - lastMs) / 1000));
       lastMs = now;
 
-      if (!isPaused && !finished) {
+      if (!isPausedRef.current && !finished) {
         activeElapsedSec += dt;
 
         const treatAsTimed =
@@ -185,7 +187,7 @@ export function useExerciseAnimation({
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [isPlaying, isPaused, resolved]);
+  }, [isPlaying, resolved]);
 
   return {
     poseRef,

@@ -99,3 +99,139 @@ export const squatClip: ExerciseClip = {
     { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
   ],
 };
+
+const GOBLET_BASE: MannequinPose = {
+  ...SQUAT_BASE,
+  shoulderLRotX: -0.58,
+  shoulderLRotY: -0.38,
+  shoulderLRotZ: -0.35,
+  elbowLRotX: -1.92,
+  shoulderRRotX: -0.58,
+  shoulderRRotY: 0.38,
+  shoulderRRotZ: 0.35,
+  elbowRRotX: -1.92,
+};
+
+const GOBLET_MID: Partial<MannequinPose> = {
+  pelvisPosZ: -0.04,
+  torsoRotX: 0.24,
+  headRotX: -0.18,
+  shoulderLRotX: -0.78,
+  shoulderLRotY: -0.38,
+  shoulderLRotZ: -0.35,
+  elbowLRotX: -1.92,
+  shoulderRRotX: -0.78,
+  shoulderRRotY: 0.38,
+  shoulderRRotZ: 0.35,
+  elbowRRotX: -1.92,
+  hipLRotX: -0.78,
+  kneeLRotX: 1.18,
+  ankleLRotX: -0.4,
+  hipRRotX: -0.78,
+  kneeRRotX: 1.18,
+  ankleRRotX: -0.4,
+};
+
+const GOBLET_BOTTOM: Partial<MannequinPose> = {
+  pelvisPosZ: -0.07,
+  torsoRotX: 0.36,
+  headRotX: -0.28,
+  shoulderLRotX: -0.9,
+  shoulderLRotY: -0.38,
+  shoulderLRotZ: -0.35,
+  elbowLRotX: -1.92,
+  shoulderRRotX: -0.9,
+  shoulderRRotY: 0.38,
+  shoulderRRotZ: 0.35,
+  elbowRRotX: -1.92,
+  hipLRotX: -1.42,
+  kneeLRotX: 2.02,
+  ankleLRotX: -0.6,
+  hipRRotX: -1.42,
+  kneeRRotX: 2.02,
+  ankleRRotX: -0.6,
+};
+
+export const gobletSquatClip: ExerciseClip = {
+  id: 'goblet-squat',
+  name: 'Goblet Squat',
+  motionType: 'reps',
+  lockFootToFloor: true,
+  basePose: GOBLET_BASE,
+  jointRangesSummary: 'Goblet Hold at Chest | Hip -0.06..-1.42 | Knee 0.10..2.02 rad',
+  keyframes: [
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.225, label: 'mid-eccentric', pose: GOBLET_MID, ease: 'easeInOut' },
+    { t: 0.45, label: 'bottom', pose: GOBLET_BOTTOM, ease: 'easeInOut' },
+    { t: 0.55, label: 'bottom-pause', pose: GOBLET_BOTTOM, ease: 'smoothstep' },
+    { t: 0.725, label: 'mid-concentric', pose: GOBLET_MID, ease: 'easeOut' },
+    { t: 0.9, label: 'finish-rep1', pose: {}, ease: 'easeOut' },
+    { t: 1.0, label: 'top-pause-rep1', pose: {}, ease: 'smoothstep' },
+    { t: 1.225, label: 'mid-eccentric-2', pose: GOBLET_MID, ease: 'easeInOut' },
+    { t: 1.45, label: 'bottom-2', pose: GOBLET_BOTTOM, ease: 'easeInOut' },
+    { t: 1.55, label: 'bottom-pause-2', pose: GOBLET_BOTTOM, ease: 'smoothstep' },
+    { t: 1.725, label: 'mid-concentric-2', pose: GOBLET_MID, ease: 'easeOut' },
+    { t: 1.9, label: 'finish-rep2', pose: {}, ease: 'easeOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
+  ],
+};
+
+const BACK_SQUAT_BASE: MannequinPose = {
+  ...SQUAT_BASE,
+  shoulderLRotX: -0.2,
+  shoulderLRotY: 1.35,
+  shoulderLRotZ: 1.35,
+  elbowLRotX: -1.95,
+  shoulderRRotX: -0.2,
+  shoulderRRotY: -1.35,
+  shoulderRRotZ: -1.35,
+  elbowRRotX: -1.95,
+};
+
+const BACK_SQUAT_MID: Partial<MannequinPose> = {
+  pelvisPosZ: -0.04,
+  torsoRotX: 0.28,
+  headRotX: -0.22,
+  hipLRotX: -0.78,
+  kneeLRotX: 1.18,
+  ankleLRotX: -0.4,
+  hipRRotX: -0.78,
+  kneeRRotX: 1.18,
+  ankleRRotX: -0.4,
+};
+
+const BACK_SQUAT_BOTTOM: Partial<MannequinPose> = {
+  pelvisPosZ: -0.07,
+  torsoRotX: 0.44,
+  headRotX: -0.34,
+  hipLRotX: -1.42,
+  kneeLRotX: 2.02,
+  ankleLRotX: -0.6,
+  hipRRotX: -1.42,
+  kneeRRotX: 2.02,
+  ankleRRotX: -0.6,
+};
+
+export const backSquatClip: ExerciseClip = {
+  id: 'back-squat',
+  name: 'Back Squat',
+  motionType: 'reps',
+  lockFootToFloor: true,
+  basePose: BACK_SQUAT_BASE,
+  jointRangesSummary: 'Barbell on Upper Back | Hip -0.06..-1.42 | Knee 0.10..2.02 rad',
+  keyframes: [
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.225, label: 'mid-eccentric', pose: BACK_SQUAT_MID, ease: 'easeInOut' },
+    { t: 0.45, label: 'bottom', pose: BACK_SQUAT_BOTTOM, ease: 'easeInOut' },
+    { t: 0.55, label: 'bottom-pause', pose: BACK_SQUAT_BOTTOM, ease: 'smoothstep' },
+    { t: 0.725, label: 'mid-concentric', pose: BACK_SQUAT_MID, ease: 'easeOut' },
+    { t: 0.9, label: 'finish-rep1', pose: {}, ease: 'easeOut' },
+    { t: 1.0, label: 'top-pause-rep1', pose: {}, ease: 'smoothstep' },
+    { t: 1.225, label: 'mid-eccentric-2', pose: BACK_SQUAT_MID, ease: 'easeInOut' },
+    { t: 1.45, label: 'bottom-2', pose: BACK_SQUAT_BOTTOM, ease: 'easeInOut' },
+    { t: 1.55, label: 'bottom-pause-2', pose: BACK_SQUAT_BOTTOM, ease: 'smoothstep' },
+    { t: 1.725, label: 'mid-concentric-2', pose: BACK_SQUAT_MID, ease: 'easeOut' },
+    { t: 1.9, label: 'finish-rep2', pose: {}, ease: 'easeOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
+  ],
+};

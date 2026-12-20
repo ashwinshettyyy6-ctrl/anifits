@@ -15,9 +15,13 @@ export type EquipmentType =
   | 'bench_incline'
   | 'table'
   | 'box'
+  | 'step_box'
   | 'pullup_bar'
   | 'dip_bars'
+  | 'gym_rings'
   | 'cable_station'
+  | 'lat_bar'
+  | 'rowing_machine'
   | 'resistance_band'
   | 'jump_rope'
   | 'mat';
@@ -59,22 +63,34 @@ export function inferExerciseEquipment(
   // 1. Static / World Props first
   if (n.includes('incline push')) {
     props.push({ type: 'table', attachTo: 'worldFloor' });
+  } else if (n.includes('ring') && n.includes('push')) {
+    props.push({ type: 'gym_rings', attachTo: 'twoHandsBar' });
   } else if (n.includes('pull-up') || n.includes('pullup') || n.includes('chin-up') || n.includes('chinup') || n.includes('toes-to-bar') || n.includes('hanging') || n.includes('dead hang') || n.includes('doorframe')) {
     props.push({ type: 'pullup_bar', attachTo: 'worldFloor' });
   } else if (n.includes('dip') || n.includes('parallel bar')) {
     props.push({ type: 'dip_bars', attachTo: 'worldFloor' });
-  } else if (n.includes('box') || n.includes('step-up') || n.includes('bulgarian')) {
+  } else if (n.includes('step-up') || n.includes('step up') || canonicalId === 'step-up') {
+    props.push({ type: 'step_box', attachTo: 'worldFloor' });
+  } else if (n.includes('box') || n.includes('bulgarian')) {
     props.push({ type: 'box', attachTo: 'worldFloor' });
+  }
+
+  if (canonicalId === 'rowing-erg' || n.includes('rowing')) {
+    props.push({ type: 'rowing_machine', attachTo: 'worldFloor' });
   }
 
   if (isIncline && !n.includes('treadmill') && !n.includes('walk')) {
     props.push({ type: 'bench_incline', attachTo: 'worldFloor' });
   } else if (
     n.includes('bench') ||
+    n.includes('arnold') ||
+    canonicalId === 'arnold-press' ||
     canonicalId === 'bench-press' ||
     canonicalId === 'chest-fly' ||
     canonicalId === 'leg-extension' ||
     canonicalId === 'leg-curl' ||
+    canonicalId === 'pulldown' ||
+    n.includes('pulldown') ||
     (isSeated && !n.includes('bike') && !n.includes('row'))
   ) {
     if (!n.includes('floor press') && !props.some((p) => p.type === 'bench_incline')) {
@@ -93,6 +109,7 @@ export function inferExerciseEquipment(
     canonicalId === 'flutter-kicks' ||
     canonicalId === 'prone-back-ext' ||
     canonicalId === 'sit-up' ||
+    canonicalId === 'cable-crunch' ||
     canonicalId === 'glute-bridge' ||
     canonicalId === 'stretch-hold' ||
     canonicalId === 'ab-rollout' ||
@@ -130,8 +147,14 @@ export function inferExerciseEquipment(
     props.push({ type: 'plate', attachTo: 'twoHandsCenter' });
   } else if (n.includes('band') || n.includes('pull-apart')) {
     props.push({ type: 'resistance_band', attachTo: 'twoHandsBar' });
-  } else if (n.includes('cable') || n.includes('pulldown') || n.includes('pushdown') || n.includes('face pull') || n.includes('pec-deck') || n.includes('crossover') || n.includes('landmine')) {
+  } else if (n.includes('pulldown') || canonicalId === 'pulldown') {
     props.push({ type: 'cable_station', attachTo: 'worldFloor' });
+    props.push({ type: 'lat_bar', attachTo: 'twoHandsBar' });
+  } else if (n.includes('cable') || n.includes('pushdown') || n.includes('face pull') || n.includes('pec-deck') || n.includes('crossover') || n.includes('landmine') || n.includes('pallof') || n.includes('woodchopper')) {
+    props.push({
+      type: 'cable_station',
+      attachTo: isSingleArm || canonicalId === 'single-arm-cable-row' ? 'leftHand' : 'worldFloor',
+    });
   } else if (n.includes('jump rope') || (n.includes('rope') && !n.includes('pushdown') && !n.includes('curl') && !n.includes('extension'))) {
     props.push({ type: 'jump_rope', attachTo: 'twoHandsBar' });
   } else if (n.includes('farmer') || n.includes('suitcase') || n.includes('carry')) {

@@ -264,6 +264,9 @@ export const ExerciseSessionScreen: React.FC<ExerciseSessionScreenProps> = ({
             poseRef={poseRef}
             lockFootToFloor={resolvedMotion.clip?.lockFootToFloor ?? true}
             worldAnchor={resolvedMotion.clip?.worldAnchor ?? 'floorFeet'}
+            motionType={resolvedMotion.motionType}
+            isPlaying={status === 'exercising' && !isPaused}
+            activeSide={activeSide}
             equipmentProps={resolvedMotion.equipment.props}
             viewportHeight={Math.round(SCREEN_HEIGHT * 0.42)}
           />

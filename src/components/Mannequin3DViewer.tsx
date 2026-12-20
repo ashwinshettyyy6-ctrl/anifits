@@ -10,7 +10,7 @@ import { GLView, ExpoWebGLRenderingContext } from 'expo-gl';
 import * as THREE from 'three';
 import { Character } from '../constants/characters';
 import { ArenaUnlock, AuraUnlock } from '../constants/unlocks';
-import { MannequinPose, NEUTRAL_POSE, WorldAnchor } from '../animations/types';
+import { MannequinPose, MotionType, NEUTRAL_POSE, WorldAnchor } from '../animations/types';
 import { PropSpec, EquipmentType, AttachPoint } from '../animations/equipment';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -138,6 +138,9 @@ export interface Mannequin3DViewerProps {
   poseRef: React.MutableRefObject<MannequinPose>;
   lockFootToFloor?: boolean;
   worldAnchor?: WorldAnchor;
+  motionType?: MotionType;
+  isPlaying?: boolean;
+  activeSide?: 'left' | 'right' | null;
   equipmentProps?: PropSpec[];
   viewportHeight?: number;
   aura?: AuraUnlock;
@@ -149,6 +152,9 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
   poseRef,
   lockFootToFloor = true,
   worldAnchor = 'floorFeet',
+  motionType = 'reps',
+  isPlaying = false,
+  activeSide = null,
   equipmentProps = [],
   viewportHeight,
   aura,
@@ -168,6 +174,9 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
     arenaRgb,
     lockFootToFloor,
     worldAnchor,
+    motionType,
+    isPlaying,
+    activeSide,
     equipmentProps,
   });
   configRef.current = {
@@ -176,6 +185,9 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
     arenaRgb,
     lockFootToFloor,
     worldAnchor,
+    motionType,
+    isPlaying,
+    activeSide,
     equipmentProps,
   };
 
@@ -264,6 +276,19 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
           0.5
         )
       );
+
+      // Moving floor slats for gait exercises (scrolls in -Z, opposite to walking direction)
+      const gaitFloorGroup = new THREE.Object3D();
+      gaitFloorGroup.visible = false;
+      sceneRoot.add(gaitFloorGroup);
+      const gaitSlats: THREE.Object3D[] = [];
+      const GAIT_SLAT_COUNT = 7;
+      for (let i = 0; i < GAIT_SLAT_COUNT; i++) {
+        const slat = new THREE.Object3D();
+        gaitFloorGroup.add(slat);
+        reg(addPart(slat, new THREE.BoxGeometry(0.95, 0.008, 0.045), accent, [0, 0.004, 0], undefined, 0.25, 0.42));
+        gaitSlats.push(slat);
+      }
 
       // Pelvis (standing hip height = 0.90m)
       const pelvis = new THREE.Object3D();
@@ -453,10 +478,15 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
       reg(addPart(benchInclineNode, new THREE.BoxGeometry(0.22, 0.38, 0.06), steelColor, [0, 0.19, -0.45]));
       reg(addPart(benchInclineNode, new THREE.BoxGeometry(0.22, 0.38, 0.06), steelColor, [0, 0.19, 0.18]));
 
-      // Box / Step
+      // Box / Step (rear for Bulgarian split squat)
       const boxNode = regProp('box', sceneRoot);
       reg(addPart(boxNode, new THREE.BoxGeometry(0.46, 0.36, 0.46), padColor, [0, 0.18, -0.52]));
       reg(addPart(boxNode, new THREE.BoxGeometry(0.48, 0.03, 0.48), accent, [0, 0.35, -0.52], undefined, 0.15, 0.4));
+
+      // Step-up Box (in front of mannequin)
+      const stepBoxNode = regProp('step_box', sceneRoot);
+      reg(addPart(stepBoxNode, new THREE.BoxGeometry(0.5, 0.3, 0.44), padColor, [0, 0.15, 0.34]));
+      reg(addPart(stepBoxNode, new THREE.BoxGeometry(0.52, 0.03, 0.46), accent, [0, 0.295, 0.34], undefined, 0.15, 0.4));
 
       // Pull-up bar
       const pullupBarNode = regProp('pullup_bar', sceneRoot);
@@ -471,12 +501,56 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
       reg(addPart(dipBarsNode, new THREE.CylinderGeometry(0.024, 0.024, 1.12, 10), steelColor, [-0.28, 0.56, -0.22]));
       reg(addPart(dipBarsNode, new THREE.CylinderGeometry(0.024, 0.024, 1.12, 10), steelColor, [0.28, 0.56, -0.22]));
 
-      // Cable station + dynamic cable line
+      // Gymnastic Rings + overhead bar & straps
+      const ringsNode = regProp('gym_rings', sceneRoot);
+      reg(addPart(ringsNode, new THREE.CylinderGeometry(0.02, 0.02, 1.1, 10), steelColor, [0, 2.05, 0.42], [0, 0, Math.PI / 2]));
+      const ringLNode = new THREE.Object3D();
+      ringsNode.add(ringLNode);
+      reg(addPart(ringLNode, new THREE.TorusGeometry(0.075, 0.015, 8, 20), accent, [0, 0, 0], [0, Math.PI / 2, 0], 0.2, 0.4));
+      const ringRNode = new THREE.Object3D();
+      ringsNode.add(ringRNode);
+      reg(addPart(ringRNode, new THREE.TorusGeometry(0.075, 0.015, 8, 20), accent, [0, 0, 0], [0, Math.PI / 2, 0], 0.2, 0.4));
+      const strapLNode = new THREE.Object3D();
+      ringsNode.add(strapLNode);
+      reg(addPart(strapLNode, new THREE.CylinderGeometry(0.01, 0.01, 1.0, 6), padColor, [0, 0.5, 0]));
+      const strapRNode = new THREE.Object3D();
+      ringsNode.add(strapRNode);
+      reg(addPart(strapRNode, new THREE.CylinderGeometry(0.01, 0.01, 1.0, 6), padColor, [0, 0.5, 0]));
+
+      // Cable station + overhead pulley arm + dynamic cable line + handle
       const cableNode = regProp('cable_station', sceneRoot);
       reg(addPart(cableNode, new THREE.BoxGeometry(0.24, 2.1, 0.24), steelColor, [0, 1.05, -0.78]));
+      reg(addPart(cableNode, new THREE.BoxGeometry(0.1, 0.08, 0.9), steelColor, [0, 2.08, -0.38]));
       const cableLineNode = new THREE.Object3D();
       cableNode.add(cableLineNode);
       reg(addPart(cableLineNode, new THREE.CylinderGeometry(0.008, 0.008, 1.0, 6), steelColor, [0, 0.5, 0]));
+      const cableHandleNode = new THREE.Object3D();
+      cableNode.add(cableHandleNode);
+      reg(addPart(cableHandleNode, new THREE.CylinderGeometry(0.016, 0.016, 0.16, 8), accent, [0, 0, 0], [0, 0, Math.PI / 2], 0.2, 0.4));
+
+      // Horizontal Lat Pulldown Bar attached at end of cable string
+      const latBarNode = regProp('lat_bar', sceneRoot);
+      reg(addPart(latBarNode, new THREE.CylinderGeometry(0.015, 0.015, 0.96, 10), steelColor, [0, 0, 0], [0, 0, Math.PI / 2]));
+      reg(addPart(latBarNode, new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), accent, [-0.42, 0, 0], [0, 0, Math.PI / 2], 0.2, 0.4));
+      reg(addPart(latBarNode, new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), accent, [0.42, 0, 0], [0, 0, Math.PI / 2], 0.2, 0.4));
+
+      // Rowing Machine (Ergometer)
+      const rowingNode = regProp('rowing_machine', sceneRoot);
+      reg(addPart(rowingNode, new THREE.BoxGeometry(0.1, 0.06, 1.72), steelColor, [0, 0.16, -0.02]));
+      reg(addPart(rowingNode, new THREE.BoxGeometry(0.32, 0.16, 0.06), steelColor, [0, 0.08, -0.84]));
+      reg(addPart(rowingNode, new THREE.CylinderGeometry(0.21, 0.21, 0.14, 16), padColor, [0, 0.28, 0.78], [0, 0, Math.PI / 2]));
+      reg(addPart(rowingNode, new THREE.CylinderGeometry(0.16, 0.16, 0.15, 16), accent, [0, 0.28, 0.78], [0, 0, Math.PI / 2], 0.2, 0.4));
+      reg(addPart(rowingNode, new THREE.BoxGeometry(0.06, 0.34, 0.06), steelColor, [0, 0.44, 0.68], [-0.25, 0, 0]));
+      reg(addPart(rowingNode, new THREE.BoxGeometry(0.34, 0.12, 0.04), padColor, [0, 0.24, 0.56], [-0.45, 0, 0]));
+      const rowingSeatNode = new THREE.Object3D();
+      rowingNode.add(rowingSeatNode);
+      reg(addPart(rowingSeatNode, new THREE.BoxGeometry(0.28, 0.05, 0.26), padColor, [0, 0.4, 0]));
+      const rowingHandleNode = new THREE.Object3D();
+      rowingNode.add(rowingHandleNode);
+      reg(addPart(rowingHandleNode, new THREE.CylinderGeometry(0.015, 0.015, 0.38, 8), accent, [0, 0, 0], [0, 0, Math.PI / 2], 0.2, 0.4));
+      const rowingChainNode = new THREE.Object3D();
+      rowingNode.add(rowingChainNode);
+      reg(addPart(rowingChainNode, new THREE.CylinderGeometry(0.007, 0.007, 1.0, 6), steelColor, [0, 0.5, 0]));
 
       // Resistance band (stretched dynamically from floor anchor to hand midpoint)
       const bandNode = regProp('resistance_band', sceneRoot);
@@ -548,8 +622,14 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
         return true;
       };
 
+      let lastFrameMs = performance.now();
+      let gaitScrollDist = 0;
+
       const renderLoop = (nowMs: number) => {
         if (disposedRef.current) return;
+
+        const dt = Math.min(0.1, Math.max(0, (nowMs - lastFrameMs) / 1000));
+        lastFrameMs = nowMs;
 
         const cfg = configRef.current;
         const p = poseRef.current ?? NEUTRAL_POSE;
@@ -566,6 +646,23 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
               list[j].visible = shouldShow;
             }
           }
+        }
+
+        // Moving floor slats for gait exercises (scrolls opposite to walking direction when playing)
+        const showGaitFloor = cfg.motionType === 'gait';
+        gaitFloorGroup.visible = showGaitFloor;
+        if (showGaitFloor) {
+          const span = 2.1;
+          const step = span / GAIT_SLAT_COUNT;
+          if (cfg.isPlaying) {
+            gaitScrollDist = (gaitScrollDist + dt * 0.45) % step;
+          }
+          for (let i = 0; i < GAIT_SLAT_COUNT; i++) {
+            const z = 1.05 - i * step - gaitScrollDist;
+            gaitSlats[i].position.set(0, 0, z < -1.05 ? z + span : z);
+          }
+        } else {
+          gaitScrollDist = 0;
         }
 
         // Camera auto-fit by worldAnchor / props
@@ -645,8 +742,9 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
             tmpVec.copy(contacts[i].v).applyMatrix4(contacts[i].node.matrixWorld);
             if (tmpVec.y < minY) minY = tmpVec.y;
           }
-          // For prone/plank/push-up/quadruped postures, keep hands above mat/floor (y >= 0.045)
-          if (pelvis.rotation.x > 0.85) {
+          // For prone/plank/push-up/quadruped postures, keep hands above mat/floor (y >= 0.045), except when on rings
+          const hasRings = activeProps.some((ap) => ap.type === 'gym_rings');
+          if (pelvis.rotation.x > 0.85 && !hasRings) {
             const hasMat = activeProps.some((ap) => ap.type === 'mat');
             const handFloor = hasMat ? 0.06 : 0.042;
             tmpVecL.set(0, 0, 0).applyMatrix4(handLAttach.matrixWorld);
@@ -712,15 +810,68 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
           bandNode.scale.set(1, len, 1);
         }
 
+        if (ringsNode.visible) {
+          ringLNode.position.copy(tmpVecL);
+          ringRNode.position.copy(tmpVecR);
+
+          tmpDir.set(0, tmpVecL.y - 2.05, tmpVecL.z - 0.42);
+          const lenL = Math.max(0.1, tmpDir.length());
+          strapLNode.position.set(tmpVecL.x, 2.05, 0.42);
+          tmpDir.normalize();
+          tmpQuat.setFromUnitVectors(upAxis, tmpDir);
+          strapLNode.quaternion.copy(tmpQuat);
+          strapLNode.scale.set(1, lenL, 1);
+
+          tmpDir.set(0, tmpVecR.y - 2.05, tmpVecR.z - 0.42);
+          const lenR = Math.max(0.1, tmpDir.length());
+          strapRNode.position.set(tmpVecR.x, 2.05, 0.42);
+          tmpDir.normalize();
+          tmpQuat.setFromUnitVectors(upAxis, tmpDir);
+          strapRNode.quaternion.copy(tmpQuat);
+          strapRNode.scale.set(1, lenR, 1);
+        }
+
+        if (latBarNode.visible) {
+          latBarNode.position.copy(tmpMid);
+          latBarNode.rotation.set(0, 0, 0);
+        }
+
         if (cableNode.visible) {
-          // Stretch cable from top pulley (0, 1.95, -0.74) to hand midpoint
-          tmpDir.set(tmpMid.x, tmpMid.y - 1.95, tmpMid.z + 0.74);
+          const cableSpec = activeProps.find((ap) => ap.type === 'cable_station');
+          const isSingleArmCable =
+            cableSpec?.attachTo === 'leftHand' || cableSpec?.attachTo === 'rightHand';
+          const targetPt = isSingleArmCable
+            ? cfg.activeSide === 'right'
+              ? tmpVecR
+              : tmpVecL
+            : tmpMid;
+          const pulleyZ = latBarNode.visible ? 0.04 : -0.74;
+          const pulleyY = latBarNode.visible ? 2.06 : isSingleArmCable ? 1.15 : 1.95;
+          tmpDir.set(targetPt.x, targetPt.y - pulleyY, targetPt.z - pulleyZ);
           const len = Math.max(0.1, tmpDir.length());
-          cableLineNode.position.set(0, 1.95, -0.74);
+          cableLineNode.position.set(0, pulleyY, pulleyZ);
           tmpDir.normalize();
           tmpQuat.setFromUnitVectors(upAxis, tmpDir);
           cableLineNode.quaternion.copy(tmpQuat);
           cableLineNode.scale.set(1, len, 1);
+
+          cableHandleNode.visible = !latBarNode.visible;
+          if (cableHandleNode.visible) {
+            cableHandleNode.position.copy(targetPt);
+            cableHandleNode.rotation.set(0, pelvis.rotation.y, 0);
+          }
+        }
+
+        if (rowingNode.visible) {
+          rowingSeatNode.position.set(0, 0, pelvis.position.z);
+          rowingHandleNode.position.copy(tmpMid);
+          tmpDir.set(tmpMid.x, tmpMid.y - 0.32, tmpMid.z - 0.72);
+          const len = Math.max(0.1, tmpDir.length());
+          rowingChainNode.position.set(0, 0.32, 0.72);
+          tmpDir.normalize();
+          tmpQuat.setFromUnitVectors(upAxis, tmpDir);
+          rowingChainNode.quaternion.copy(tmpQuat);
+          rowingChainNode.scale.set(1, len, 1);
         }
 
         if (ropeNode.visible) {
