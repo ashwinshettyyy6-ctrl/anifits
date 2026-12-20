@@ -1086,7 +1086,7 @@ export const characterPlans: Record<string, CharacterPlan> = {
       "warmup": "chest",
       "exercises": [
        {
-        "name": "Incline DB Bench",
+        "name": "Incline DB Press",
         "dose": "3 x 10-12"
        },
        {
@@ -1167,7 +1167,7 @@ export const characterPlans: Record<string, CharacterPlan> = {
       "warmup": "chest",
       "exercises": [
        {
-        "name": "Incline DB Bench",
+        "name": "Incline DB Press",
         "dose": "3 x 8-12"
        },
        {
@@ -1248,7 +1248,7 @@ export const characterPlans: Record<string, CharacterPlan> = {
       "warmup": "chest",
       "exercises": [
        {
-        "name": "Incline DB Bench",
+        "name": "Incline DB Press",
         "dose": "4 x 6-10"
        },
        {

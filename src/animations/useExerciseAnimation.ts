@@ -111,7 +111,7 @@ export function useExerciseAnimation({
           if (resolved.clip) {
             let loopT = 0;
             if (resolved.motionType === 'gait') {
-              loopT = (activeElapsedSec * 1.4) % 2;
+              loopT = (activeElapsedSec * 0.85) % 2;
             } else if (resolved.motionType === 'reps') {
               const repDur = getTempoRepSeconds(tempoRef.current);
               loopT = ((activeElapsedSec / repDur) % 2);

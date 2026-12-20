@@ -20,8 +20,10 @@ export type EquipmentType =
   | 'dip_bars'
   | 'gym_rings'
   | 'cable_station'
+  | 'dual_cable_station'
   | 'lat_bar'
   | 'rowing_machine'
+  | 'ab_wheel'
   | 'resistance_band'
   | 'jump_rope'
   | 'mat';
@@ -81,12 +83,14 @@ export function inferExerciseEquipment(
 
   if (isIncline && !n.includes('treadmill') && !n.includes('walk')) {
     props.push({ type: 'bench_incline', attachTo: 'worldFloor' });
+  } else if (n.includes('chest-supported') || n.includes('chest supported')) {
+    props.push({ type: 'bench_incline', attachTo: 'worldFloor' });
   } else if (
     n.includes('bench') ||
     n.includes('arnold') ||
     canonicalId === 'arnold-press' ||
     canonicalId === 'bench-press' ||
-    canonicalId === 'chest-fly' ||
+    (canonicalId === 'chest-fly' && !n.includes('cable')) ||
     canonicalId === 'leg-extension' ||
     canonicalId === 'leg-curl' ||
     canonicalId === 'pulldown' ||
@@ -150,11 +154,15 @@ export function inferExerciseEquipment(
   } else if (n.includes('pulldown') || canonicalId === 'pulldown') {
     props.push({ type: 'cable_station', attachTo: 'worldFloor' });
     props.push({ type: 'lat_bar', attachTo: 'twoHandsBar' });
-  } else if (n.includes('cable') || n.includes('pushdown') || n.includes('face pull') || n.includes('pec-deck') || n.includes('crossover') || n.includes('landmine') || n.includes('pallof') || n.includes('woodchopper')) {
+  } else if (n.includes('cable') && (n.includes('fly') || n.includes('crossover'))) {
+    props.push({ type: 'dual_cable_station', attachTo: 'worldFloor' });
+  } else if (n.includes('cable') || n.includes('pushdown') || n.includes('face pull') || n.includes('pec-deck') || n.includes('landmine') || n.includes('pallof') || n.includes('woodchopper')) {
     props.push({
       type: 'cable_station',
       attachTo: isSingleArm || canonicalId === 'single-arm-cable-row' ? 'leftHand' : 'worldFloor',
     });
+  } else if (canonicalId === 'ab-rollout' || n.includes('rollout') || n.includes('ab-wheel') || n.includes('ab wheel')) {
+    props.push({ type: 'ab_wheel', attachTo: 'twoHandsCenter' });
   } else if (n.includes('jump rope') || (n.includes('rope') && !n.includes('pushdown') && !n.includes('curl') && !n.includes('extension'))) {
     props.push({ type: 'jump_rope', attachTo: 'twoHandsBar' });
   } else if (n.includes('farmer') || n.includes('suitcase') || n.includes('carry')) {
@@ -167,7 +175,8 @@ export function inferExerciseEquipment(
     canonicalId === 'bicep-curl' ||
     canonicalId === 'lateral-raise' ||
     canonicalId === 'tricep-extension' ||
-    canonicalId === 'row'
+    canonicalId === 'row' ||
+    canonicalId === 'chest-supported-row'
   ) {
     // Implicit gym/home free-weight movements default to dumbbells unless bodyweight-only
     if (!n.includes('bodyweight') && !n.includes('inverted') && !n.includes('pike') && !n.includes('shadow')) {

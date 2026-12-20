@@ -1,7 +1,7 @@
 import { CanonicalClipId, ExerciseClip, MotionType } from './types';
 import { ExerciseEquipmentPlan, inferExerciseEquipment } from './equipment';
 import { squatClip, gobletSquatClip, backSquatClip } from './clips/squat';
-import { pushUpClip, inclinePushUpClip, ringPushUpClip } from './clips/pushUp';
+import { pushUpClip, inclinePushUpClip, ringPushUpClip, pikePushUpClip, diamondPushUpClip } from './clips/pushUp';
 import { hipHingeClip, singleLegRdlClip, swingClip } from './clips/hipHinge';
 import {
   splitSquatClip,
@@ -16,7 +16,9 @@ import {
 } from './clips/lowerBody';
 import {
   benchPressClip,
+  inclineDbPressClip,
   chestFlyClip,
+  cableChestFlyClip,
   dipClip,
   overheadPressClip,
   arnoldPressClip,
@@ -25,6 +27,9 @@ import {
 import {
   rowClip,
   singleArmCableRowClip,
+  chestSupportedRowClip,
+  facePullClip,
+  backpackRowClip,
   pulldownClip,
   pullUpClip,
   bicepCurlClip,
@@ -87,14 +92,21 @@ const CLIP_LIBRARY: Partial<Record<CanonicalClipId, ExerciseClip>> = {
   'push-up': pushUpClip,
   'incline-push-up': inclinePushUpClip,
   'ring-push-up': ringPushUpClip,
+  'pike-push-up': pikePushUpClip,
+  'diamond-push-up': diamondPushUpClip,
   'bench-press': benchPressClip,
+  'incline-db-press': inclineDbPressClip,
   'chest-fly': chestFlyClip,
+  'cable-chest-fly': cableChestFlyClip,
   dip: dipClip,
   'overhead-press': overheadPressClip,
   'arnold-press': arnoldPressClip,
   'lateral-raise': lateralRaiseClip,
   row: rowClip,
   'single-arm-cable-row': singleArmCableRowClip,
+  'chest-supported-row': chestSupportedRowClip,
+  'face-pull': facePullClip,
+  'backpack-row': backpackRowClip,
   pulldown: pulldownClip,
   'pull-up': pullUpClip,
   'bicep-curl': bicepCurlClip,
@@ -317,6 +329,16 @@ const KEYWORD_RULES: Array<{
     keywords: ['tricep', 'skullcrusher', 'pushdown', 'kickback', 'floor extension', 'close-grip extension', 'cable extension', 'rope extension', 'overhead extension'],
   },
   {
+    canonicalId: 'pike-push-up',
+    motionType: 'reps',
+    keywords: ['pike push', 'pike deltoid'],
+  },
+  {
+    canonicalId: 'diamond-push-up',
+    motionType: 'reps',
+    keywords: ['diamond push'],
+  },
+  {
     canonicalId: 'push-up',
     motionType: 'reps',
     keywords: ['push-up', 'pushup', 'tricep push'],
@@ -327,14 +349,24 @@ const KEYWORD_RULES: Array<{
     keywords: ['dip'],
   },
   {
+    canonicalId: 'cable-chest-fly',
+    motionType: 'reps',
+    keywords: ['cable fly', 'cable chest fly', 'cable flye', 'crossover'],
+  },
+  {
     canonicalId: 'chest-fly',
     motionType: 'reps',
-    keywords: ['fly', 'flye', 'crossover'],
+    keywords: ['fly', 'flye'],
+  },
+  {
+    canonicalId: 'incline-db-press',
+    motionType: 'reps',
+    keywords: ['incline db press', 'incline db bench', 'incline dumbbell press', 'incline barbell press', 'incline bench press', 'incline press'],
   },
   {
     canonicalId: 'bench-press',
     motionType: 'reps',
-    keywords: ['bench', 'floor press', 'chest press', 'close-grip press', 'incline barbell press', 'incline db press'],
+    keywords: ['bench', 'floor press', 'chest press', 'close-grip press'],
   },
   {
     canonicalId: 'lateral-raise',
@@ -370,9 +402,24 @@ const KEYWORD_RULES: Array<{
     keywords: ['single-arm cable row', 'one-arm cable row', 'single arm cable row'],
   },
   {
+    canonicalId: 'chest-supported-row',
+    motionType: 'reps',
+    keywords: ['chest-supported', 'chest supported'],
+  },
+  {
+    canonicalId: 'face-pull',
+    motionType: 'reps',
+    keywords: ['face pull'],
+  },
+  {
+    canonicalId: 'backpack-row',
+    motionType: 'reps',
+    keywords: ['backpack row', 'backpack bent row', 'bag row', 'bag bent row'],
+  },
+  {
     canonicalId: 'row',
     motionType: 'reps',
-    keywords: ['row', 'face pull', 'shrug', 't-bar', 'cable pull'],
+    keywords: ['row', 'shrug', 't-bar', 'cable pull'],
   },
   {
     canonicalId: 'bicep-curl',

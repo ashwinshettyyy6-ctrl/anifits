@@ -211,3 +211,128 @@ export const inclinePushUpClip: ExerciseClip = {
     { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
   ],
 };
+
+const PIKE_BASE: MannequinPose = {
+  ...NEUTRAL_POSE,
+  pelvisRotX: 2.08,
+  torsoRotX: 0.04,
+  headRotX: -0.25,
+  shoulderLRotX: -2.65,
+  shoulderLRotZ: 0.16,
+  elbowLRotX: -0.08,
+  shoulderRRotX: -2.65,
+  shoulderRRotZ: -0.16,
+  elbowRRotX: -0.08,
+  hipLRotX: -1.32,
+  hipLRotZ: 0.06,
+  kneeLRotX: 0.08,
+  ankleLRotX: 0.18,
+  hipRRotX: -1.32,
+  hipRRotZ: -0.06,
+  kneeRRotX: 0.08,
+  ankleRRotX: 0.18,
+};
+
+const PIKE_MID: Partial<MannequinPose> = {
+  pelvisRotX: 2.12,
+  shoulderLRotX: -2.28,
+  shoulderLRotZ: 0.28,
+  elbowLRotX: -0.82,
+  shoulderRRotX: -2.28,
+  shoulderRRotZ: -0.28,
+  elbowRRotX: -0.82,
+};
+
+const PIKE_BOTTOM: Partial<MannequinPose> = {
+  pelvisRotX: 2.16,
+  shoulderLRotX: -1.92,
+  shoulderLRotZ: 0.36,
+  elbowLRotX: -1.52,
+  shoulderRRotX: -1.92,
+  shoulderRRotZ: -0.36,
+  elbowRRotX: -1.52,
+};
+
+export const pikePushUpClip: ExerciseClip = {
+  id: 'pike-push-up',
+  name: 'Pike Push-up',
+  motionType: 'reps',
+  lockFootToFloor: true,
+  basePose: PIKE_BASE,
+  jointRangesSummary: 'Inverted-V Pike (Pelvis 2.08, Hip -1.32) | Elbow -0.08..-1.52 rad',
+  keyframes: [
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.225, label: 'mid-eccentric', pose: PIKE_MID, ease: 'easeInOut' },
+    { t: 0.45, label: 'bottom', pose: PIKE_BOTTOM, ease: 'easeInOut' },
+    { t: 0.55, label: 'bottom-pause', pose: PIKE_BOTTOM, ease: 'smoothstep' },
+    { t: 0.725, label: 'mid-concentric', pose: PIKE_MID, ease: 'easeOut' },
+    { t: 0.9, label: 'finish-rep1', pose: {}, ease: 'easeOut' },
+    { t: 1.0, label: 'top-pause-rep1', pose: {}, ease: 'smoothstep' },
+    { t: 1.225, label: 'mid-eccentric-2', pose: PIKE_MID, ease: 'easeInOut' },
+    { t: 1.45, label: 'bottom-2', pose: PIKE_BOTTOM, ease: 'easeInOut' },
+    { t: 1.55, label: 'bottom-pause-2', pose: PIKE_BOTTOM, ease: 'smoothstep' },
+    { t: 1.725, label: 'mid-concentric-2', pose: PIKE_MID, ease: 'easeOut' },
+    { t: 1.9, label: 'finish-rep2', pose: {}, ease: 'easeOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
+  ],
+};
+
+const DIAMOND_BASE: MannequinPose = {
+  ...PUSHUP_BASE,
+  shoulderLRotX: -1.34,
+  shoulderLRotZ: -0.26,
+  elbowLRotX: -0.08,
+  shoulderRRotX: -1.34,
+  shoulderRRotZ: 0.26,
+  elbowRRotX: -0.08,
+};
+
+const DIAMOND_MID: Partial<MannequinPose> = {
+  pelvisRotX: 1.36,
+  headRotX: -0.92,
+  shoulderLRotX: -0.98,
+  shoulderLRotY: -0.18,
+  shoulderLRotZ: -0.32,
+  elbowLRotX: -0.92,
+  shoulderRRotX: -0.98,
+  shoulderRRotY: 0.18,
+  shoulderRRotZ: 0.32,
+  elbowRRotX: -0.92,
+};
+
+const DIAMOND_BOTTOM: Partial<MannequinPose> = {
+  pelvisRotX: 1.42,
+  headRotX: -0.96,
+  shoulderLRotX: -0.74,
+  shoulderLRotY: -0.3,
+  shoulderLRotZ: -0.38,
+  elbowLRotX: -1.52,
+  shoulderRRotX: -0.74,
+  shoulderRRotY: 0.3,
+  shoulderRRotZ: 0.38,
+  elbowRRotX: -1.52,
+};
+
+export const diamondPushUpClip: ExerciseClip = {
+  id: 'diamond-push-up',
+  name: 'Diamond Push-up',
+  motionType: 'reps',
+  lockFootToFloor: true,
+  basePose: DIAMOND_BASE,
+  jointRangesSummary: 'Close-Grip Diamond Hands (ShoulderZ ∓0.26) | Elbow -0.08..-1.52 rad',
+  keyframes: [
+    { t: 0.0, label: 'start', pose: {}, ease: 'easeInOut' },
+    { t: 0.225, label: 'mid-eccentric', pose: DIAMOND_MID, ease: 'easeInOut' },
+    { t: 0.45, label: 'bottom', pose: DIAMOND_BOTTOM, ease: 'easeInOut' },
+    { t: 0.55, label: 'bottom-pause', pose: DIAMOND_BOTTOM, ease: 'smoothstep' },
+    { t: 0.725, label: 'mid-concentric', pose: DIAMOND_MID, ease: 'easeOut' },
+    { t: 0.9, label: 'finish-rep1', pose: {}, ease: 'easeOut' },
+    { t: 1.0, label: 'top-pause-rep1', pose: {}, ease: 'smoothstep' },
+    { t: 1.225, label: 'mid-eccentric-2', pose: DIAMOND_MID, ease: 'easeInOut' },
+    { t: 1.45, label: 'bottom-2', pose: DIAMOND_BOTTOM, ease: 'easeInOut' },
+    { t: 1.55, label: 'bottom-pause-2', pose: DIAMOND_BOTTOM, ease: 'smoothstep' },
+    { t: 1.725, label: 'mid-concentric-2', pose: DIAMOND_MID, ease: 'easeOut' },
+    { t: 1.9, label: 'finish-rep2', pose: {}, ease: 'easeOut' },
+    { t: 2.0, label: 'loop-end', pose: {}, ease: 'smoothstep' },
+  ],
+};
