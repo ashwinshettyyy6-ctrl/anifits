@@ -413,6 +413,17 @@ export const Mannequin3DViewer: React.FC<Mannequin3DViewerProps> = ({
       const dbSingleNode = regProp('dumbbell_single', sceneRoot);
       makeDumbbell(dbSingleNode);
 
+      // Water bottle pair (for Bottle Lateral Raises / Bottle exercises)
+      const bottleColor: [number, number, number] = [0.22, 0.68, 0.88];
+      const makeBottle = (parent: THREE.Object3D) => {
+        reg(addPart(parent, new THREE.CylinderGeometry(0.036, 0.038, 0.16, 10), bottleColor, [0, 0, 0], [0, 0, Math.PI / 2], 0.12, 0.45));
+        reg(addPart(parent, new THREE.CylinderGeometry(0.037, 0.037, 0.055, 10), accent, [0, 0, 0], [0, 0, Math.PI / 2], 0.25, 0.45));
+        reg(addPart(parent, new THREE.CylinderGeometry(0.015, 0.036, 0.035, 10), bottleColor, [0.095, 0, 0], [0, 0, -Math.PI / 2], 0.12, 0.45));
+        reg(addPart(parent, new THREE.CylinderGeometry(0.017, 0.017, 0.025, 10), steelColor, [0.12, 0, 0], [0, 0, Math.PI / 2]));
+      };
+      makeBottle(regProp('bottle_pair', handLAttach));
+      makeBottle(regProp('bottle_pair', handRAttach));
+
       // Barbell (world-driven between both hands, always level)
       const barbellNode = regProp('barbell', sceneRoot);
       reg(addPart(barbellNode, new THREE.CylinderGeometry(0.015, 0.015, 1.38, 10), steelColor, [0, 0, 0], [0, 0, Math.PI / 2]));

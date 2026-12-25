@@ -173,16 +173,6 @@ export const TrainScreen: React.FC<TrainScreenProps> = ({ navigation, route }) =
             </View>
           )}
         </View>
-
-        {allExercises.length > 0 && (
-          <TouchableOpacity
-            style={styles.startTrainingButton}
-            onPress={() => handleStartTraining()}
-            activeOpacity={0.88}
-          >
-            <Text style={styles.startTrainingButtonText}>Start {activeDay.splitTitle}</Text>
-          </TouchableOpacity>
-        )}
       </ScrollView>
     </View>
   );
@@ -239,34 +229,33 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 20,
+    paddingTop: 18,
+    paddingBottom: 28,
   },
   workoutName: {
     color: COLORS.text,
     fontSize: 24,
     fontWeight: '900',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   exercisesHeading: {
     color: COLORS.accent,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.2,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   exerciseList: {
-    gap: 10,
-    marginBottom: 18,
+    gap: 14,
+    marginBottom: 24,
   },
   exerciseItem: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    padding: 13,
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
   },

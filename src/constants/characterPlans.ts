@@ -787,7 +787,7 @@ export const characterPlans: Record<string, CharacterPlan> = {
         "dose": "3 x 10-12"
        },
        {
-        "name": "Shoulder Lateral Raises",
+        "name": "Bottle Lateral Raises",
         "dose": "3 x 10-12"
        }
       ]
@@ -1282,7 +1282,7 @@ export const characterPlans: Record<string, CharacterPlan> = {
         "dose": "3 x 10-12"
        },
        {
-        "name": "Shoulder Lateral Raises",
+        "name": "Bottle Lateral Raises",
         "dose": "3 x 10-12"
        }
       ]
@@ -2767,7 +2767,7 @@ export const characterPlans: Record<string, CharacterPlan> = {
         "dose": "3 x 10-12"
        },
        {
-        "name": "Shoulder Lateral Raises",
+        "name": "Bottle Lateral Raises",
         "dose": "3 x 10-12"
        }
       ]
@@ -6232,7 +6232,7 @@ export const characterPlans: Record<string, CharacterPlan> = {
         "dose": "3 x 10-12"
        },
        {
-        "name": "Shoulder Lateral Raises",
+        "name": "Bottle Lateral Raises",
         "dose": "3 x 10-12"
        }
       ]
@@ -6727,7 +6727,7 @@ export const characterPlans: Record<string, CharacterPlan> = {
         "dose": "3 x 10-12"
        },
        {
-        "name": "Shoulder Lateral Raises",
+        "name": "Bottle Lateral Raises",
         "dose": "3 x 10-12"
        }
       ]
@@ -8707,7 +8707,7 @@ export const characterPlans: Record<string, CharacterPlan> = {
         "dose": "3 x 10-12"
        },
        {
-        "name": "Shoulder Lateral Raises",
+        "name": "Bottle Lateral Raises",
         "dose": "3 x 10-12"
        }
       ]

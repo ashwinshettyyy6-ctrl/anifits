@@ -4,6 +4,7 @@ export type EquipmentType =
   | 'none'
   | 'dumbbell_pair'
   | 'dumbbell_single'
+  | 'bottle_pair'
   | 'barbell'
   | 'ez_bar'
   | 'kettlebell'
@@ -133,7 +134,9 @@ export function inferExerciseEquipment(
     props.push({ type: 'kettlebell', attachTo: isSingleArm ? 'rightHand' : 'twoHandsCenter' });
   } else if (n.includes('goblet')) {
     props.push({ type: 'dumbbell_single', attachTo: 'twoHandsCenter' });
-  } else if (n.includes('db') || n.includes('dumbbell') || n.includes('arnold') || n.includes('hammer curl') || n.includes('kickback') || n.includes('bottle')) {
+  } else if (n.includes('bottle')) {
+    props.push({ type: 'bottle_pair', attachTo: isSingleArm ? 'rightHand' : 'leftHand' });
+  } else if (n.includes('db') || n.includes('dumbbell') || n.includes('arnold') || n.includes('hammer curl') || n.includes('kickback')) {
     if (isSingleArm) {
       props.push({ type: 'dumbbell_single', attachTo: 'rightHand' });
     } else {
